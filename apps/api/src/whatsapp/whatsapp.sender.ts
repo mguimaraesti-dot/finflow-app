@@ -87,7 +87,7 @@ export class WhatsappSender {
       }
       // A URL vem da própria Meta; só segue se for de um domínio dela.
       const host = new URL(info.url).hostname;
-      if (!/(^|\.)(fbcdn\.net|facebook\.com|whatsapp\.net)$/.test(host)) {
+      if (!/(^|\.)(fbcdn\.net|fbsbx\.com|facebook\.com|whatsapp\.net)$/.test(host)) {
         this.log.error(`mídia: host inesperado ${host}`);
         return null;
       }
