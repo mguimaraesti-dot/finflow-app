@@ -1,0 +1,113 @@
+import { describe, expect, it } from 'vitest';
+import { detectCommand, parseEntryMessage, type ParseContext } from './whatsapp.js';
+
+const ctx: ParseContext = {
+  today: '2026-11-28',
+  categories: [
+    { id: 'c-alim', name: 'Alimentação', kind: 'expense' },
+    { id: 'c-super', name: 'Supermercado', kind: 'expense' },
+    { id: 'c-casa', name: 'Casa', kind: 'expense' },
+    { id: 'c-transp', name: 'Transporte', kind: 'expense' },
+    { id: 'c-saude', name: 'Saúde', kind: 'expense' },
+    { id: 'c-pets', name: 'Pets', kind: 'expense' },
+    { id: 'c-assin', name: 'Assinaturas', kind: 'expense' },
+    { id: 'c-outros', name: 'Outros', kind: 'expense' },
+    { id: 'r-sal', name: 'Salário', kind: 'income' },
+    { id: 'r-extra', name: 'Renda extra', kind: 'income' },
+    { id: 'r-outros', name: 'Outros', kind: 'income' },
+  ],
+  accounts: [
+    { id: 'a-nu', name: 'Nubank Conta' },
+    { id: 'a-itau', name: 'Itaú' },
+    { id: 'a-nu2', name: 'Nubank' },
+  ],
+};
+
+const parse = (t: string) => {
+  const r = parseEntryMessage(t, ctx);
+  if (!r.ok) throw new Error(r.reason);
+  return r.data;
+};
+
+describe('parseEntryMessage', () => {
+  it('Combustível 100 vira despesa de Transporte, paga hoje', () => {
+    expect(parse('Combustível 100')).toEqual({
+      kind: 'expense',
+      amount: 10000,
+      description: 'Combustível',
+      date: '2026-11-28',
+      paid: true,
+      categoryId: 'c-transp',
+      categoryName: 'Transporte',
+      accountId: null,
+    });
+  });
+
+  it('aceita centavos com vírgula ou ponto, milhar e R$', () => {
+    expect(parse('Mercado 85,90').amount).toBe(8590);
+    expect(parse('Mercado 85.90').amount).toBe(8590);
+    expect(parse('Aluguel R$ 1.850,00').amount).toBe(185000);
+    expect(parse('R$50 padaria').amount).toBe(5000);
+    expect(parse('Aluguel 1.850').amount).toBe(185000);
+  });
+
+  it('categoria por palavra-chave e por nome da categoria do espaço', () => {
+    expect(parse('Mercado 85,90').categoryId).toBe('c-super');
+    expect(parse('ifood 42').categoryId).toBe('c-alim');
+    expect(parse('Conta de luz 159').categoryId).toBe('c-casa');
+    expect(parse('Netflix 55,90').categoryId).toBe('c-assin');
+    expect(parse('Ração pets 120').categoryId).toBe('c-pets');
+    expect(parse('Presente qualquer coisa 30').categoryId).toBe('c-outros');
+    expect(parse('Coisa estranha 30').categoryId).toBe('c-outros');
+  });
+
+  it('receita por palavra-chave, marcador ou sinal', () => {
+    expect(parse('Salário 5000')).toMatchObject({ kind: 'income', categoryId: 'r-sal', description: 'Salário' });
+    expect(parse('Recebi 300 do freela')).toMatchObject({ kind: 'income', categoryId: 'r-extra', amount: 30000 });
+    expect(parse('Reembolso 80 receita')).toMatchObject({ kind: 'income', categoryId: 'r-outros', description: 'Reembolso' });
+    expect(parse('Reembolso +80')).toMatchObject({ kind: 'income' });
+    expect(parse('Combustível -100')).toMatchObject({ kind: 'expense', amount: 10000 });
+  });
+
+  it('datas relativas e explícitas; futura nasce pendente', () => {
+    expect(parse('Mercado 50 ontem')).toMatchObject({ date: '2026-11-27', paid: true, description: 'Mercado' });
+    expect(parse('Farmácia 30 anteontem').date).toBe('2026-11-26');
+    expect(parse('Dentista 200 05/12')).toMatchObject({ date: '2026-12-05', paid: false, amount: 20000 });
+    expect(parse('Dentista 200 03/11/2026').date).toBe('2026-11-03');
+    expect(parseEntryMessage('Dentista 200 31/02', ctx)).toEqual({ ok: false, reason: 'date_invalid' });
+  });
+
+  it('situação explícita', () => {
+    expect(parse('Internet 120 pendente')).toMatchObject({ paid: false, description: 'Internet' });
+    expect(parse('Internet 120 a pagar').paid).toBe(false);
+  });
+
+  it('conta pelo nome, preferindo o nome mais longo', () => {
+    expect(parse('Mercado 85 nubank')).toMatchObject({ accountId: 'a-nu2', description: 'Mercado' });
+    expect(parse('Mercado 85 no nubank conta')).toMatchObject({ accountId: 'a-nu', description: 'Mercado' });
+    expect(parse('Uber 23 itau').accountId).toBe('a-itau');
+  });
+
+  it('limpa a descrição', () => {
+    expect(parse('gastei 50 reais na farmácia').description).toBe('Farmácia');
+    expect(parse('paguei 120 de internet').description).toBe('Internet');
+    expect(parse('Despesa 40 lanche').description).toBe('Lanche');
+    expect(parse('100').description).toBe('Outros');
+  });
+
+  it('sem valor ou valor zero', () => {
+    expect(parseEntryMessage('Combustível', ctx)).toEqual({ ok: false, reason: 'amount_missing' });
+    expect(parseEntryMessage('Combustível 0', ctx)).toEqual({ ok: false, reason: 'amount_invalid' });
+  });
+});
+
+describe('detectCommand', () => {
+  it('reconhece comandos', () => {
+    expect(detectCommand('vincular 123456')).toEqual({ type: 'link', code: '123456' });
+    expect(detectCommand('Vincular: 123456')).toEqual({ type: 'link', code: '123456' });
+    expect(detectCommand('Desfazer')).toEqual({ type: 'undo' });
+    expect(detectCommand('ajuda')).toEqual({ type: 'help' });
+    expect(detectCommand('Saldo')).toEqual({ type: 'balance' });
+    expect(detectCommand('Combustível 100')).toEqual({ type: 'entry' });
+  });
+});

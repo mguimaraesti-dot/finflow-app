@@ -23,6 +23,9 @@ import { APP_CONFIG, type AppConfig } from './config';
 import { InvitesService } from './workspaces/invites.service';
 import { WorkspacesController } from './workspaces/workspaces.controller';
 import { WorkspacesService } from './workspaces/workspaces.service';
+import { WhatsappController, WhatsappWebhookController } from './whatsapp/whatsapp.controller';
+import { WhatsappSender } from './whatsapp/whatsapp.sender';
+import { WhatsappService } from './whatsapp/whatsapp.service';
 
 @Controller('health')
 class HealthController {
@@ -49,7 +52,7 @@ export class AppModule {
           skipIf: () => config.NODE_ENV === 'test',
         }),
       ],
-      controllers: [HealthController, AuthController, WorkspacesController, AccountsController, InstitutionsController, TransactionsController, CardsController, TransfersController],
+      controllers: [HealthController, AuthController, WorkspacesController, AccountsController, InstitutionsController, TransactionsController, CardsController, TransfersController, WhatsappController, WhatsappWebhookController],
       providers: [
         { provide: APP_CONFIG, useValue: config },
         PrismaService,
@@ -63,6 +66,8 @@ export class AppModule {
         TransactionsService,
         CardsService,
         TransfersService,
+        WhatsappSender,
+        WhatsappService,
         { provide: APP_GUARD, useClass: ThrottlerGuard },
         { provide: APP_GUARD, useClass: AuthGuard },
         { provide: APP_FILTER, useClass: HttpErrorFilter },

@@ -20,6 +20,7 @@ export const testConfig: AppConfig = {
   WEB_URL: 'http://localhost:3000',
   PASSWORD_AUTH: 'on',
   DB_ROLE_GUARD: 'enforce',
+  WHATSAPP_GRAPH_VERSION: 'v23.0',
 };
 
 /** Conexão de dono do schema: só para limpar o banco e inspecionar, nunca no app. */

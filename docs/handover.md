@@ -63,9 +63,10 @@ Pontos que sustentam tudo:
   (aberta/fechada/vencida/paga), pagamento total ou parcial, estorno (só pela API), limite disponível.
 - Transferências entre contas.
 - A pagar e receber: vencidas, hoje, 7 dias, mais adiante, com faturas e baixa em um toque.
-- Início: saldo, resumo do mês, a pagar, cartões.
+- Dashboard por mês no estilo Mobills, com quadros que a pessoa escolhe mostrar.
+- Lançamento por mensagem no WhatsApp (seção 5b).
 
-Testes: 42 em `shared` e 53 na API (integração contra Postgres real), todos passando.
+Testes: 52 em `shared` e 70 na API (integração contra Postgres real), todos passando.
 
 ## 5. Login com Google (Supabase Auth) — em produção desde 28/11/2026
 
@@ -109,6 +110,24 @@ Material, roxo `#7C4DFF`, Maven Pro + Noto Sans, cantos de 25px, trilho lateral 
 **Instituições:** catálogo global em `institutions` (nome, código COMPE, cor da marca), semeado
 pela migration `20261128000000`. Só nome e cor: logotipos são marcas de terceiros e não ficam no app
 (o círculo mostra as iniciais na cor da marca).
+
+## 5b. WhatsApp — lançar por mensagem (API oficial da Meta)
+
+- Pessoa conecta em **WhatsApp** (menu): gera um código de 6 dígitos (vale 15 min) e manda
+  "vincular 123456" para o número do FinFlow. O número fica ligado à pessoa e ao espaço ativo.
+- Mensagens: "Combustível 100", "Mercado 85,90 ontem", "Netflix 55,90 nubank", "Salário 5000",
+  "desfazer" (último lançamento, até 24 h), "saldo", "ajuda". Interpretação em
+  `@finflow/shared/whatsapp` (`parseEntryMessage`, função pura com testes); categorias por nome da
+  categoria do espaço ou por palavra-chave; data futura nasce pendente.
+- Webhook `GET/POST /whatsapp/webhook` na API: verificação com `WHATSAPP_VERIFY_TOKEN`; toda chamada
+  POST precisa do `X-Hub-Signature-256` válido (HMAC com `WHATSAPP_APP_SECRET`). Só eventos do
+  `WHATSAPP_PHONE_NUMBER_ID` configurado; `whatsapp_inbox` evita processar a mesma mensagem duas vezes.
+- Lançamentos gravados com `source = whatsapp`, dentro de `asUser(dono)` (RLS e auditoria normais).
+  `whatsapp_links`/`whatsapp_codes`/`whatsapp_inbox` são tabelas da aplicação (como `users`).
+- Custo: mensagens recebidas são grátis; respostas usam a faixa gratuita de 1.000 mensagens de
+  serviço por número por mês (regra da Meta desde 01/10/2026). Número de teste: até 5 destinatários.
+- Token: usar token de **usuário do sistema** (não expira). O temporário do painel vence em 24 h.
+- Versão da Graph API em `WHATSAPP_GRAPH_VERSION` (padrão v23.0); atualizar antes de ela ser desativada.
 
 ## 6. Pendências e dívidas conhecidas
 

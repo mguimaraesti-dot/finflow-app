@@ -31,6 +31,8 @@ model User {
   memberships    Membership[]
   consents       Consent[]
   identities     UserIdentity[]
+  whatsappLink   WhatsappLink?
+  whatsappCodes  WhatsappCode[]
 
   @@map("users")
 }
@@ -138,16 +140,18 @@ model Workspace {
   createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  memberships  Membership[]
-  invites      Invite[]
-  accounts     Account[]
-  categories   Category[]
-  creditCards  CreditCard[]
-  invoices     Invoice[]
-  transactions Transaction[]
-  series       TransactionSeries[]
-  transfers    TransferGroup[]
-  auditLogs    AuditLog[]
+  memberships   Membership[]
+  invites       Invite[]
+  accounts      Account[]
+  categories    Category[]
+  creditCards   CreditCard[]
+  invoices      Invoice[]
+  transactions  Transaction[]
+  whatsappLinks WhatsappLink[]
+  whatsappCodes WhatsappCode[]
+  series        TransactionSeries[]
+  transfers     TransferGroup[]
+  auditLogs     AuditLog[]
 
   @@map("workspaces")
 }
@@ -229,10 +233,10 @@ model Account {
   createdAt           DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt           DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  workspace     Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  institution   Institution?  @relation(fields: [institutionId], references: [id])
-  transactions  Transaction[]
-  payingCards   CreditCard[]
+  workspace    Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  institution  Institution?  @relation(fields: [institutionId], references: [id])
+  transactions Transaction[]
+  payingCards  CreditCard[]
 
   @@unique([workspaceId, id])
   @@index([workspaceId])
@@ -280,18 +284,18 @@ enum CardBrand {
 }
 
 model CreditCard {
-  id               String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  workspaceId      String     @map("workspace_id") @db.Uuid
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId      String    @map("workspace_id") @db.Uuid
   name             String
   brand            CardBrand
-  institutionId    String?    @map("institution_id") @db.Uuid
-  limitCents       BigInt     @map("limit_cents")
-  closingDay       Int        @map("closing_day") @db.SmallInt
-  dueDay           Int        @map("due_day") @db.SmallInt
-  paymentAccountId String     @map("payment_account_id") @db.Uuid
-  archivedAt       DateTime?  @map("archived_at") @db.Timestamptz(6)
-  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt        DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  institutionId    String?   @map("institution_id") @db.Uuid
+  limitCents       BigInt    @map("limit_cents")
+  closingDay       Int       @map("closing_day") @db.SmallInt
+  dueDay           Int       @map("due_day") @db.SmallInt
+  paymentAccountId String    @map("payment_account_id") @db.Uuid
+  archivedAt       DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   workspace      Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   institution    Institution?  @relation(fields: [institutionId], references: [id])
@@ -346,6 +350,7 @@ enum TransactionSource {
   recurring
   import
   open_finance
+  whatsapp
 
   @@map("transaction_source")
 }
@@ -460,4 +465,47 @@ model AuditLog {
   @@index([workspaceId, createdAt])
   @@index([actorId, createdAt])
   @@map("audit_logs")
+}
+
+/// Número de WhatsApp ligado a uma pessoa; lançamentos vão para o espaço (e conta) escolhidos.
+model WhatsappLink {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId            String    @unique @map("user_id") @db.Uuid
+  phone             String    @unique
+  workspaceId       String    @map("workspace_id") @db.Uuid
+  accountId         String?   @map("account_id") @db.Uuid
+  lastTransactionId String?   @map("last_transaction_id") @db.Uuid
+  lastAt            DateTime? @map("last_at") @db.Timestamptz(6)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@map("whatsapp_links")
+}
+
+/// Código de 6 dígitos para ligar o número ("vincular 123456"); vale 15 minutos.
+model WhatsappCode {
+  code        String   @id
+  userId      String   @map("user_id") @db.Uuid
+  workspaceId String   @map("workspace_id") @db.Uuid
+  accountId   String?  @map("account_id") @db.Uuid
+  expiresAt   DateTime @map("expires_at") @db.Timestamptz(6)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([workspaceId])
+  @@map("whatsapp_codes")
+}
+
+/// Mensagens já processadas: a Meta pode reenviar o mesmo webhook.
+model WhatsappInbox {
+  messageId  String   @id @map("message_id")
+  receivedAt DateTime @default(now()) @map("received_at") @db.Timestamptz(6)
+
+  @@map("whatsapp_inbox")
 }

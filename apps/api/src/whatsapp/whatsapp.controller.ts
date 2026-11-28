@@ -1,0 +1,83 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  ForbiddenException,
+  Get,
+  Headers,
+  HttpCode,
+  Patch,
+  Post,
+  Query,
+  Req,
+  ServiceUnavailableException,
+  type RawBodyRequest,
+} from '@nestjs/common';
+import { SkipThrottle } from '@nestjs/throttler';
+import type { Request } from 'express';
+import { z } from 'zod';
+import { CurrentUser, Public, type AuthUser } from '../common/auth.guard';
+import { ZodPipe } from '../common/zod.pipe';
+import { WhatsappService, type WebhookPayload } from './whatsapp.service';
+
+const destinationSchema = z.object({
+  workspaceId: z.string().uuid(),
+  accountId: z.string().uuid().nullable().default(null),
+});
+type Destination = z.infer<typeof destinationSchema>;
+
+/** Conexão do WhatsApp da pessoa logada. */
+@Controller('me/whatsapp')
+export class WhatsappController {
+  constructor(private readonly whatsapp: WhatsappService) {}
+
+  @Get()
+  status(@CurrentUser() user: AuthUser) {
+    return this.whatsapp.status(user.userId);
+  }
+
+  @Post('code')
+  code(@CurrentUser() user: AuthUser, @Body(new ZodPipe(destinationSchema)) body: Destination) {
+    if (!this.whatsapp.enabled) throw new ServiceUnavailableException({ error: 'whatsapp_disabled', message: 'Integração com WhatsApp ainda não configurada' });
+    return this.whatsapp.createCode(user.userId, body.workspaceId, body.accountId);
+  }
+
+  @Patch()
+  update(@CurrentUser() user: AuthUser, @Body(new ZodPipe(destinationSchema)) body: Destination) {
+    return this.whatsapp.updateDestination(user.userId, body.workspaceId, body.accountId);
+  }
+
+  @Delete()
+  @HttpCode(204)
+  async unlink(@CurrentUser() user: AuthUser) {
+    await this.whatsapp.unlink(user.userId);
+  }
+}
+
+/** Webhook chamado pela Meta. Público, mas toda chamada precisa da assinatura do app. */
+@SkipThrottle()
+@Controller('whatsapp/webhook')
+export class WhatsappWebhookController {
+  constructor(private readonly whatsapp: WhatsappService) {}
+
+  @Public()
+  @Get()
+  verify(@Query('hub.mode') mode: string, @Query('hub.verify_token') token: string, @Query('hub.challenge') challenge: string) {
+    const expected = this.whatsapp.verifyToken;
+    if (!expected || mode !== 'subscribe' || token !== expected || !/^[\w-]{1,128}$/.test(challenge ?? '')) {
+      throw new ForbiddenException({ error: 'invalid_verify_token' });
+    }
+    return challenge;
+  }
+
+  @Public()
+  @Post()
+  @HttpCode(200)
+  async receive(@Req() req: RawBodyRequest<Request>, @Headers('x-hub-signature-256') signature: string | undefined, @Body() body: WebhookPayload) {
+    if (!this.whatsapp.enabled) throw new ServiceUnavailableException({ error: 'whatsapp_disabled' });
+    if (!this.whatsapp.validSignature(req.rawBody, signature)) throw new ForbiddenException({ error: 'invalid_signature' });
+    // Responde só depois de processar: na Vercel a função termina junto com a resposta.
+    await this.whatsapp.handle(body);
+    return { received: true };
+  }
+}

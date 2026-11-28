@@ -8,6 +8,8 @@ import { loadConfig, type AppConfig } from './config';
 export async function createApp(config: AppConfig) {
   const app = await NestFactory.create<NestExpressApplication>(AppModule.register(config), {
     logger: config.NODE_ENV === 'test' ? ['error'] : ['log', 'warn', 'error'],
+    // O webhook do WhatsApp confere a assinatura sobre o corpo exato recebido.
+    rawBody: true,
   });
   app.set('trust proxy', 1);
   app.use(helmet());

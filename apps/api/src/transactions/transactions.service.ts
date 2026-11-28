@@ -181,7 +181,7 @@ export class TransactionsService {
     });
   }
 
-  create(userId: string, workspaceId: string, input: CreateTransactionInput, idempotencyKey?: string) {
+  create(userId: string, workspaceId: string, input: CreateTransactionInput, idempotencyKey?: string, source: 'manual' | 'whatsapp' = 'manual') {
     return this.prisma.asUser(userId, (tx) =>
       withIdempotency(tx, userId, idempotencyKey, { workspaceId, input }, async () => {
         await requireWriter(tx, workspaceId);
@@ -235,7 +235,7 @@ export class TransactionsService {
                 categoryId: input.categoryId ?? null,
                 seriesId,
                 installmentNumber: occ.installmentNumber,
-                source: seriesId && i > 0 ? 'recurring' : 'manual',
+                source: seriesId && i > 0 ? 'recurring' : source,
                 createdBy: userId,
               },
               select: { id: true },
@@ -248,7 +248,7 @@ export class TransactionsService {
           entity: 'transaction',
           entityId: created[0]!.id,
           action: 'create',
-          after: { ...input, occurrences: occurrences.length, seriesId },
+          after: { ...input, occurrences: occurrences.length, seriesId, ...(source !== 'manual' ? { source } : {}) },
         });
         return { id: created[0]!.id, seriesId, count: created.length };
       }),

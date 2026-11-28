@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Logo, LogoMark } from './logo';
-import { ArrowDown, ArrowLeftRight, ArrowUp, CalendarClock, ChevronDown, ChevronLeft, ChevronRight, CreditCard, Home, Landmark, List, LogOut, Plus, Users } from 'lucide-react';
+import { ArrowDown, ArrowLeftRight, ArrowUp, CalendarClock, ChevronDown, ChevronLeft, ChevronRight, CreditCard, Home, Landmark, List, LogOut, MessageCircle, Plus, Users } from 'lucide-react';
 import { cookies } from 'next/headers';
 import { logoutAction, setNavAction, switchWorkspaceAction } from '@/app/actions';
 import type { Me, WorkspaceSummary } from '@/lib/types';
@@ -14,6 +14,7 @@ const NAV = [
   { href: '/cartoes', label: 'Cartões de crédito', short: 'Cartões', icon: CreditCard },
   { href: '/a-pagar', label: 'A pagar e receber', short: 'A pagar', icon: CalendarClock },
   { href: '/espacos', label: 'Espaços e convites', short: 'Espaços', icon: Users },
+  { href: '/whatsapp', label: 'WhatsApp', short: 'WhatsApp', icon: MessageCircle },
 ] as const;
 
 // No celular cabem quatro destinos ao redor do botão de lançar; "A pagar" fica no Início e
@@ -172,6 +173,7 @@ export async function AppShell({
               <div className="absolute right-0 z-40 mt-2 w-60 overflow-hidden rounded-[20px] border border-border bg-surface py-2 shadow-xl">
                 <p className="truncate px-5 pb-2 pt-1 text-[12px] text-ink-2">{me.email}</p>
                 <Link href="/espacos" className="block px-5 py-2.5 text-[15px] hover:bg-surface-2">Espaços e convites</Link>
+                <Link href="/whatsapp" className="block px-5 py-2.5 text-[15px] hover:bg-surface-2">WhatsApp</Link>
                 <div className="px-3 py-1"><ThemeButton withLabel /></div>
                 <form action={logoutAction}>
                   <button className="block w-full px-5 py-2.5 text-left text-[15px] text-expense hover:bg-surface-2">Sair</button>
@@ -181,6 +183,9 @@ export async function AppShell({
             <div className="flex gap-2 md:hidden">
               <Link href="/espacos" aria-label="Espaços e convites" className="grid size-11 place-items-center rounded-full bg-surface-2 text-ink-2">
                 <Users size={20} strokeWidth={1.5} aria-hidden />
+              </Link>
+              <Link href="/whatsapp" aria-label="WhatsApp" className="grid size-11 place-items-center rounded-full bg-surface-2 text-ink-2">
+                <MessageCircle size={20} strokeWidth={1.5} aria-hidden />
               </Link>
               <ThemeButton />
               <form action={logoutAction}>

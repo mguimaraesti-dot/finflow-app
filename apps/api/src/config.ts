@@ -14,6 +14,15 @@ const envSchema = z.object({
   /** enforce = recusa requisições se o papel do banco ignorar RLS; warn = só avisa no log e no /health. */
   DB_ROLE_GUARD: z.enum(['enforce', 'warn']).default('enforce'),
   SUPABASE_PUBLISHABLE_KEY: z.string().min(10).optional(),
+  /** WhatsApp (API oficial da Meta). Sem token, ID do número e chave do app, a integração fica desligada. */
+  WHATSAPP_ACCESS_TOKEN: z.string().min(20).optional(),
+  WHATSAPP_PHONE_NUMBER_ID: z.string().regex(/^\d+$/).optional(),
+  WHATSAPP_APP_SECRET: z.string().min(16).optional(),
+  /** Texto livre que a Meta devolve na verificação do webhook; você escolhe e cadastra nos dois lados. */
+  WHATSAPP_VERIFY_TOKEN: z.string().min(16).optional(),
+  /** Número exibido para a pessoa salvar nos contatos, ex.: +1 555 123 4567. */
+  WHATSAPP_DISPLAY_NUMBER: z.string().optional(),
+  WHATSAPP_GRAPH_VERSION: z.string().regex(/^v\d+\.\d+$/).default('v23.0'),
 });
 
 export type AppConfig = z.infer<typeof envSchema>;
