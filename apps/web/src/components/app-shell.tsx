@@ -1,12 +1,13 @@
 import Link from 'next/link';
 import { Logo, LogoMark } from './logo';
-import { ArrowDown, ArrowLeftRight, ArrowUp, CalendarClock, ChevronDown, ChevronLeft, ChevronRight, CreditCard, Home, Landmark, List, LogOut, MessageCircle, Plus, Users } from 'lucide-react';
+import { ArrowDown, ArrowLeftRight, ArrowUp, CalendarClock, ChevronDown, ChevronLeft, ChevronRight, CreditCard, Ellipsis, Home, Landmark, List, LogOut, MessageCircle, Plus, Users } from 'lucide-react';
 import { cookies } from 'next/headers';
 import { logoutAction, setNavAction, switchWorkspaceAction } from '@/app/actions';
 import type { Me, WorkspaceSummary } from '@/lib/types';
 import { accentStyle } from './accent';
 import { WhatsappGlyph } from './whatsapp-mark';
 import { ThemeButton } from './theme-button';
+import { MobileFab } from './mobile-fab';
 
 const NAV = [
   { href: '/inicio', label: 'Dashboard', short: 'Início', icon: Home },
@@ -18,10 +19,12 @@ const NAV = [
   { href: '/whatsapp', label: 'WhatsApp', short: 'WhatsApp', icon: MessageCircle },
 ] as const;
 
-// No celular cabem quatro destinos ao redor do botão de lançar; "A pagar" fica no Início e
-// "Espaços" no botão de pessoas do topo.
-const MOBILE_LEFT = [NAV[0], NAV[2]];
-const MOBILE_RIGHT = [NAV[1], NAV[3]];
+// Celular, como no Mobills: Principal, Transações, +, Cartões e "Mais" com o resto.
+const MOBILE_LEFT = [
+  { href: '/inicio', label: 'Principal', icon: Home },
+  { href: '/lancamentos', label: 'Transações', icon: List },
+] as const;
+const MORE = [NAV[1], NAV[4], NAV[5], NAV[6]];
 
 const NEW_ITEMS = [
   { href: '/lancamentos?novo=despesa', label: 'Despesa', icon: ArrowDown, color: 'bg-expense' },
@@ -140,10 +143,15 @@ export async function AppShell({
       <div className="mx-auto flex w-full min-w-0 max-w-[1480px] flex-col">
         <header className="flex flex-col gap-3 px-4 pt-6 md:px-10 xl:px-16">
           <div className="flex items-center justify-between gap-3">
-            <p className="flex items-center gap-2.5 text-[13px] text-ink-2 md:hidden">
-              <LogoMark size={30} />
-              Olá, {me.name.split(' ')[0]}
+            <p className="flex items-center gap-2.5 text-[14px] text-ink-2 md:hidden">
+              <span className="grid size-10 place-items-center rounded-full bg-surface-2 text-[16px] font-semibold text-ink" aria-hidden>
+                {me.name.charAt(0).toUpperCase()}
+              </span>
+              <span>
+                Olá, <span className="font-semibold text-ink">{me.name.split(' ')[0]}</span>
+              </span>
             </p>
+            <LogoMark size={30} className="md:hidden" />
             {workspaces.length > 1 ? (
               <form action={switchWorkspaceAction} role="tablist" aria-label="Espaço" className="hidden auto-cols-fr grid-flow-col gap-[3px] rounded-full bg-surface p-[3px] md:grid">
                 {workspaces.map((w) => (
@@ -181,20 +189,6 @@ export async function AppShell({
                 </form>
               </div>
             </details>
-            <div className="flex gap-2 md:hidden">
-              <Link href="/espacos" aria-label="Espaços e convites" className="grid size-11 place-items-center rounded-full bg-surface-2 text-ink-2">
-                <Users size={20} strokeWidth={1.5} aria-hidden />
-              </Link>
-              <Link href="/whatsapp" aria-label="WhatsApp" className="grid size-11 place-items-center rounded-full bg-surface-2 text-ink-2">
-                <WhatsappGlyph size={24} />
-              </Link>
-              <ThemeButton />
-              <form action={logoutAction}>
-                <button aria-label="Sair" className="grid size-11 place-items-center rounded-full bg-surface-2 text-ink-2">
-                  <LogOut size={20} strokeWidth={1.5} aria-hidden />
-                </button>
-              </form>
-            </div>
           </div>
           {workspaces.length > 1 ? (
             <form action={switchWorkspaceAction} role="tablist" aria-label="Espaço" className="grid max-w-[420px] auto-cols-fr grid-flow-col gap-[3px] rounded-full bg-surface p-[3px] md:hidden">
@@ -216,35 +210,53 @@ export async function AppShell({
         <main className="flex flex-col gap-5 px-4 pb-28 pt-4 md:px-10 md:pb-12 md:pt-6 xl:px-16">{children}</main>
       </div>
 
-      <nav aria-label="Principal" className="fixed inset-x-0 bottom-0 grid h-[72px] grid-cols-[1fr_1fr_72px_1fr_1fr] border-t border-border bg-surface pb-2 md:hidden">
+      <nav aria-label="Principal" className="fixed inset-x-0 bottom-0 z-30 grid h-[72px] grid-cols-[1fr_1fr_76px_1fr_1fr] border-t border-border bg-surface pb-2 md:hidden">
         {MOBILE_LEFT.map(({ href, label, icon: Icon }) => (
           <Link
             key={href}
             href={href}
             aria-current={current === href ? 'page' : undefined}
-            className="flex flex-col items-center justify-center gap-0.5 text-[12px] font-semibold text-ink-2 aria-[current=page]:text-brand"
+            className="flex flex-col items-center justify-center gap-0.5 text-[12px] font-medium text-ink-2 aria-[current=page]:text-brand"
           >
             <Icon size={24} strokeWidth={1.5} aria-hidden />
             {label}
           </Link>
         ))}
-        <details className="relative mx-auto -mt-5">
-          <summary aria-label="Novo lançamento" className="grid size-14 cursor-pointer list-none place-items-center rounded-full bg-brand text-on-brand shadow-[0_-4px_24px_rgba(14,20,19,0.10)]">
-            <Plus size={28} strokeWidth={2} aria-hidden />
+        <MobileFab />
+        <Link
+          href="/cartoes"
+          aria-current={current === '/cartoes' ? 'page' : undefined}
+          className="flex flex-col items-center justify-center gap-0.5 text-[12px] font-medium text-ink-2 aria-[current=page]:text-brand"
+        >
+          <CreditCard size={24} strokeWidth={1.5} aria-hidden />
+          Cartões
+        </Link>
+        <details className="group relative flex">
+          <summary
+            aria-current={MORE.some((m) => m.href === current) ? 'page' : undefined}
+            className="flex w-full cursor-pointer list-none flex-col items-center justify-center gap-0.5 text-[12px] font-medium text-ink-2 aria-[current=page]:text-brand"
+          >
+            <Ellipsis size={24} strokeWidth={1.5} aria-hidden />
+            Mais
           </summary>
-          <NewMenu placement="above" />
+          <div className="fixed inset-x-3 bottom-[84px] z-40 overflow-hidden rounded-[24px] border border-border bg-surface py-2 shadow-2xl">
+            <p className="truncate px-5 pb-1 pt-2 text-[12px] text-ink-2">{me.email}</p>
+            {MORE.map(({ href, label, icon: Icon }) => (
+              <Link key={href} href={href} aria-current={current === href ? 'page' : undefined} className="flex items-center gap-4 px-5 py-3 text-[15px] hover:bg-surface-2 aria-[current=page]:text-brand-strong">
+                {href === '/whatsapp' ? <WhatsappGlyph size={24} /> : <Icon size={22} strokeWidth={1.5} className="text-ink-2" aria-hidden />}
+                {label}
+              </Link>
+            ))}
+            <div className="border-t border-border px-2 pt-1">
+              <ThemeButton withLabel />
+              <form action={logoutAction}>
+                <button className="flex h-11 w-full items-center gap-3 rounded-[8px] px-3 text-[15px] text-expense hover:bg-surface-2">
+                  <LogOut size={20} strokeWidth={1.5} aria-hidden /> Sair
+                </button>
+              </form>
+            </div>
+          </div>
         </details>
-        {MOBILE_RIGHT.map(({ href, label, icon: Icon }) => (
-          <Link
-            key={href}
-            href={href}
-            aria-current={current === href ? 'page' : undefined}
-            className="flex flex-col items-center justify-center gap-0.5 text-[12px] font-semibold text-ink-2 aria-[current=page]:text-brand"
-          >
-            <Icon size={24} strokeWidth={1.5} aria-hidden />
-            {label}
-          </Link>
-        ))}
       </nav>
     </div>
   );

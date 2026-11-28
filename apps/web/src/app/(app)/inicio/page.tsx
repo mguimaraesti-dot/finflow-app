@@ -11,12 +11,14 @@ import {
   Landmark,
   LayoutGrid,
   PieChart,
+  Plus,
   type LucideIcon,
 } from 'lucide-react';
 import { ACCOUNT_TYPE_LABELS, formatBRL, isValidMonth, shiftMonth, todayIn, type AccountType } from '@finflow/shared';
 import { setHomeWidgetsAction } from '@/app/actions';
 import { AccountIcon } from '@/components/account-icon';
 import { AppShell } from '@/components/app-shell';
+import { HideValuesButton } from '@/components/hide-values';
 import { CategoryDonut, categorySlices } from '@/components/category-donut';
 import { CategoryIcon } from '@/components/category-icon';
 import { InvoiceStatusChip, shortDate } from '@/components/invoice-status';
@@ -72,7 +74,7 @@ function Stat({ label, value, icon: Icon, color, href }: { label: string; value:
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[12px] text-ink-2 md:text-[15px]" style={{ fontFamily: 'var(--font-heading)' }}>{label}</span>
-        <span className={`num block truncate text-[15px] font-medium md:text-[20px] ${value < 0 ? 'text-expense' : ''}`}>{formatBRL(value)}</span>
+        <span className={`num sensitive block truncate text-[15px] font-medium md:text-[clamp(15px,1.25vw,20px)] ${value < 0 ? 'text-expense' : ''}`}>{formatBRL(value)}</span>
       </span>
       <ChevronRight size={18} className="hidden shrink-0 self-start text-ink-2 md:block" aria-hidden />
     </Link>
@@ -121,6 +123,18 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
     ['Crie um espaço compartilhado', ctx.workspaces.some((w) => w.type === 'shared'), '/espacos'],
   ];
   const done = steps.filter((s) => s[1]).length;
+
+  // "Pendências e alertas" do celular, como no Mobills.
+  const pendingOf = (kind: 'expense' | 'income') => list.items.filter((t) => t.kind === kind && t.status === 'pending' && !t.ignored && !t.card);
+  const alerts = [
+    { label: 'Despesas pendentes', items: pendingOf('expense'), tone: 'text-expense', icon: ArrowDown, href: `/lancamentos?mes=${month}&filtro=despesas&situacao=pendente` },
+    { label: 'Receitas pendentes', items: pendingOf('income'), tone: 'text-income', icon: ArrowUp, href: `/lancamentos?mes=${month}&filtro=receitas&situacao=pendente` },
+  ]
+    .map((a) => ({ ...a, count: a.items.length, total: a.items.reduce((sum, t) => sum + t.amount, 0) }))
+    .filter((a) => a.count > 0);
+  if (invoicesDue.length > 0) {
+    alerts.push({ label: 'Faturas em aberto', items: [], tone: 'text-credit', icon: CreditCard, href: '/cartoes', count: invoicesDue.length, total: invoicesDue.reduce((sum, d) => sum + d.remaining, 0) });
+  }
   const pct = Math.round((done / steps.length) * 100);
 
   const nav = (m: string) => `/inicio?mes=${m}`;
@@ -309,7 +323,97 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
   return (
     <AppShell {...ctx} current="/inicio">
       <div className="mx-auto flex w-full max-w-[1160px] flex-col gap-5 md:gap-7">
-        <nav aria-label="Mês" className="flex items-center justify-center gap-3">
+        {/* Celular: topo no estilo do Mobills */}
+        <section aria-label="Saldo do mês" className="-mx-4 -mt-4 flex flex-col items-center rounded-b-[32px] bg-surface px-5 pb-6 pt-1 shadow-[0_2px_8px_rgba(0,0,0,.25)] md:hidden">
+          <nav aria-label="Mês" className="flex items-center gap-1">
+            <Link href={nav(shiftMonth(month, -1))} aria-label="Mês anterior" className="grid size-10 place-items-center rounded-full text-ink-2">
+              <ChevronLeft size={22} aria-hidden />
+            </Link>
+            <span className="min-w-[130px] text-center text-[22px] font-medium capitalize" style={{ fontFamily: 'var(--font-heading)' }}>
+              {monthName}
+              {month.slice(0, 4) !== today.slice(0, 4) ? <span className="text-ink-2"> {month.slice(0, 4)}</span> : null}
+            </span>
+            <Link href={nav(shiftMonth(month, 1))} aria-label="Próximo mês" className="grid size-10 place-items-center rounded-full text-ink-2">
+              <ChevronRight size={22} aria-hidden />
+            </Link>
+          </nav>
+          {month !== thisMonth ? (
+            <Link href="/inicio" className="text-[12px] font-semibold text-brand">Voltar para o mês atual</Link>
+          ) : null}
+          <p className="mt-3 text-[16px] text-ink-2" style={{ fontFamily: 'var(--font-heading)' }}>{balanceLabel === 'Saldo atual' ? 'Saldo em contas' : balanceLabel}</p>
+          <p className={`num sensitive text-[38px] font-medium leading-tight ${balance < 0 ? 'text-expense' : ''}`}>{formatBRL(balance)}</p>
+          <HideValuesButton />
+          <div className="mt-2 grid w-full grid-cols-2 gap-2">
+            <Link href={`/lancamentos?mes=${month}&filtro=receitas`} className="flex min-w-0 items-center gap-2.5">
+              <span className="grid size-11 shrink-0 place-items-center rounded-full bg-income text-white" aria-hidden>
+                <ArrowUp size={22} />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-[14px] text-ink-2" style={{ fontFamily: 'var(--font-heading)' }}>Receitas</span>
+                <span className="num sensitive block whitespace-nowrap text-[clamp(14px,4.4vw,19px)] font-medium text-income">{formatBRL(income)}</span>
+              </span>
+            </Link>
+            <Link href={`/lancamentos?mes=${month}&filtro=despesas`} className="flex min-w-0 items-center gap-2.5">
+              <span className="grid size-11 shrink-0 place-items-center rounded-full bg-expense text-white" aria-hidden>
+                <ArrowDown size={22} />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-[14px] text-ink-2" style={{ fontFamily: 'var(--font-heading)' }}>Despesas</span>
+                <span className="num sensitive block whitespace-nowrap text-[clamp(14px,4.4vw,19px)] font-medium text-expense">{formatBRL(expense)}</span>
+              </span>
+            </Link>
+          </div>
+        </section>
+
+        {alerts.length > 0 ? (
+          <section aria-label="Pendências e alertas" className="flex flex-col gap-3 md:hidden">
+            <h2 className="px-1 text-[20px] font-medium" style={{ fontFamily: 'var(--font-heading)' }}>Pendências e alertas</h2>
+            <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1">
+              {alerts.map((a) => (
+                <Link key={a.label} href={a.href} className="relative flex w-[160px] shrink-0 snap-start flex-col gap-6 rounded-[22px] bg-surface p-4">
+                  <a.icon size={28} strokeWidth={1.25} className="text-ink-2" aria-hidden />
+                  <span className="absolute right-3 top-3 grid h-7 min-w-7 place-items-center rounded-full bg-expense px-2 text-[12px] font-bold text-white">+{a.count}</span>
+                  <span>
+                    <span className="block text-[14px] text-ink-2">{a.label}</span>
+                    <span className={`num sensitive block text-[18px] font-medium ${a.tone}`}>{formatBRL(a.total)}</span>
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </section>
+        ) : null}
+
+        {show('contas') ? (
+          <section aria-label="Contas" className="flex flex-col gap-3 md:hidden">
+            <h2 className="px-1 text-[20px] font-medium" style={{ fontFamily: 'var(--font-heading)' }}>Contas</h2>
+            <div className="overflow-hidden rounded-[22px] bg-surface">
+              {accounts.length === 0 ? (
+                <Empty icon={Landmark} title="Você ainda não tem contas." hint="Cadastre sua conta bancária ou carteira para acompanhar o saldo." cta={canWrite ? { label: 'Adicionar conta', href: '/contas?nova=1' } : undefined} />
+              ) : (
+                <ul>
+                  {accounts.map((a) => (
+                    <li key={a.id} className="flex items-center gap-3 border-t border-border px-4 py-3 first:border-t-0">
+                      <Link href={`/contas?conta=${a.id}`} className="flex min-w-0 flex-1 items-center gap-3">
+                        <AccountIcon account={a} />
+                        <span className="min-w-0">
+                          <span className="block truncate text-[16px]">{a.name}</span>
+                          <span className={`num sensitive block text-[15px] ${a.currentBalance < 0 ? 'text-expense' : 'text-income'}`}>{formatBRL(a.currentBalance)}</span>
+                        </span>
+                      </Link>
+                      {canWrite ? (
+                        <Link href={`/lancamentos?novo=despesa&nconta=${a.id}`} aria-label={`Lançar em ${a.name}`} className="grid size-11 place-items-center rounded-full text-brand hover:bg-surface-2">
+                          <Plus size={26} aria-hidden />
+                        </Link>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </section>
+        ) : null}
+
+        <nav aria-label="Mês" className="hidden items-center justify-center gap-3 md:flex">
           <Link href={nav(shiftMonth(month, -1))} aria-label="Mês anterior" className="grid size-10 place-items-center rounded-full text-brand hover:bg-surface">
             <ChevronLeft size={24} aria-hidden />
           </Link>
@@ -322,12 +426,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
           </Link>
         </nav>
         {month !== thisMonth ? (
-          <Link href="/inicio" className="-mt-3 self-center text-[13px] font-semibold text-brand">Voltar para o mês atual</Link>
+          <Link href="/inicio" className="-mt-3 hidden self-center text-[13px] font-semibold text-brand md:block">Voltar para o mês atual</Link>
         ) : null}
 
         <h1 className="hidden text-[26px] font-medium md:block" style={{ fontFamily: 'var(--font-heading)' }}>Dashboard</h1>
 
-        <section aria-label="Resumo do mês" className="grid grid-cols-2 gap-2.5 md:gap-4 xl:grid-cols-4">
+        <section aria-label="Resumo do mês" className="hidden grid-cols-2 gap-2.5 md:grid md:gap-4 xl:grid-cols-4">
           <Stat label={balanceLabel} value={balance} icon={Landmark} color="bg-balance" href="/contas" />
           <Stat label="Receitas" value={income} icon={ArrowUp} color="bg-income" href={`/lancamentos?mes=${month}&filtro=receitas`} />
           <Stat label="Despesas" value={expense} icon={ArrowDown} color="bg-expense" href={`/lancamentos?mes=${month}&filtro=despesas`} />
@@ -336,7 +440,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
 
         {/* Celular: uma coluna na ordem de importância; computador: duas colunas como no painel. */}
         <div className="flex flex-col gap-5 lg:hidden">
-          {[passos, despesas, receitas, balanco, apagar, contas, cartoes].filter(Boolean).map((el, i) => (
+          {[passos, despesas, receitas, balanco, apagar, cartoes].filter(Boolean).map((el, i) => (
             <div key={i}>{el}</div>
           ))}
         </div>

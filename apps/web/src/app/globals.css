@@ -140,3 +140,9 @@ h3 {
   outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
+
+/* Olho do saldo: valores escondidos neste aparelho */
+html[data-hide-values] .sensitive {
+  filter: blur(9px);
+  user-select: none;
+}

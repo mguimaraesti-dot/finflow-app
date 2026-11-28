@@ -12,10 +12,13 @@ import {
   EllipsisVertical,
   Filter,
   Landmark,
+  Lock,
+  Pin,
   Plus,
   Scale,
   Search,
   SearchX,
+  Wallet,
   X,
 } from 'lucide-react';
 import { formatBRL, isValidMonth, shiftMonth, todayIn } from '@finflow/shared';
@@ -27,7 +30,7 @@ import { AppShell } from '@/components/app-shell';
 import { CategoryIcon, type IconSpecial } from '@/components/category-icon';
 import { TransactionsTable, type Row } from '@/components/transactions-table';
 import { api, ApiError } from '@/lib/api';
-import { dayLabel, monthLabel } from '@/lib/format';
+import { monthLabel, weekdayLabel } from '@/lib/format';
 import { getContext } from '@/lib/session';
 import type { AccountSummary, CardSummary, Category, TransactionItem, TransactionList } from '@/lib/types';
 
@@ -277,6 +280,9 @@ export default async function Page({
             { label: 'Despesas', value: data.summary.expense, color: 'bg-expense', icon: ArrowDown, href: qs({ filtro: 'despesas' }) },
             { label: 'Balanço mensal', value: data.summary.result, color: 'bg-credit', icon: Scale, href: qs({ filtro: 'todos' }) },
           ];
+  // Celular: dois números no topo da lista, como no Mobills (saldo atual e balanço do mês).
+  const toneOf = (color: string) => (color === 'bg-income' ? 'text-income' : color === 'bg-expense' ? 'text-expense' : '');
+  const mobileSummary = (f.type === 'receitas' || f.type === 'despesas' ? summary.slice(0, 2) : [summary[0]!, summary[3]!]).map((c) => ({ ...c, tone: toneOf(c.color) }));
   const newButton =
     f.type === 'receitas'
       ? { label: 'Nova receita', href: qs({ novo: 'receita' }) }
@@ -289,7 +295,7 @@ export default async function Page({
 
   return (
     <AppShell {...ctx} current="/lancamentos" accent={accent}>
-      <h1 className="text-[26px] md:text-[32px]">Transações</h1>
+      <h1 className="hidden text-[32px] md:block">Transações</h1>
 
       {sp.desfazer ? (
         <form action={restoreTransactionsAction} className="flex items-center justify-between gap-3 rounded-[18px] bg-ink px-5 py-3 text-[15px] text-surface">
@@ -304,8 +310,11 @@ export default async function Page({
       {/* Barra de ações: tipo à esquerda; busca, filtros e mais opções à direita */}
       <div className="flex items-center justify-between gap-3">
         <details className="relative">
-          <summary className="flex h-12 cursor-pointer list-none items-center gap-2 rounded-full bg-brand px-5 text-[16px] font-medium text-on-brand" style={{ fontFamily: 'var(--font-heading)' }}>
-            <ChevronDown size={18} aria-hidden /> {typeLabel}
+          <summary className="flex h-12 cursor-pointer list-none items-center gap-2 text-[26px] font-medium md:rounded-full md:bg-brand md:px-5 md:text-[16px] md:text-on-brand" style={{ fontFamily: 'var(--font-heading)' }}>
+            <ChevronDown size={18} aria-hidden className="hidden md:block" />
+            <span className="md:hidden">{f.type === 'todos' ? 'Transações' : typeLabel}</span>
+            <span className="hidden md:inline">{typeLabel}</span>
+            <ChevronDown size={24} aria-hidden className="md:hidden" />
           </summary>
           <div className="absolute left-0 z-30 mt-2 w-56 overflow-hidden rounded-[20px] border border-border bg-surface py-2 shadow-xl">
             {TYPES.map(([k, label]) => (
@@ -422,7 +431,7 @@ export default async function Page({
         </p>
       ) : null}
 
-      <section className="grid grid-cols-2 gap-2.5 md:gap-4 xl:grid-cols-4 max-xl:[&>*:last-child:nth-child(odd)]:col-span-2">
+      <section className="hidden grid-cols-2 gap-2.5 md:grid md:gap-4 xl:grid-cols-4 max-xl:[&>*:last-child:nth-child(odd)]:col-span-2">
         {summary.map((c) => (
           <SummaryCard key={c.label} {...c} />
         ))}
@@ -455,8 +464,19 @@ export default async function Page({
           />
         </div>
 
-        {/* Celular e tablet: lista por dia */}
-        <div className="flex flex-col gap-4 px-3 pb-4 lg:hidden">
+        {/* Celular e tablet: lista por dia, como no Mobills */}
+        <div className="flex flex-col pb-4 lg:hidden">
+          <div className="mx-4 mb-2 grid grid-cols-2 gap-3 border-b border-border pb-4 md:hidden">
+            {mobileSummary.map((c, i) => (
+              <Link key={c.label} href={c.href} className="flex min-w-0 items-center gap-3">
+                {i === 0 ? <Lock size={26} strokeWidth={1.25} className="shrink-0 text-ink-2" aria-hidden /> : <Wallet size={26} strokeWidth={1.25} className="shrink-0 text-ink-2" aria-hidden />}
+                <span className="min-w-0">
+                  <span className="block truncate text-[14px] text-ink-2" style={{ fontFamily: 'var(--font-heading)' }}>{c.label}</span>
+                  <span className={`num sensitive block truncate text-[19px] font-medium ${c.value < 0 ? 'text-expense' : c.tone}`}>{formatBRL(c.value)}</span>
+                </span>
+              </Link>
+            ))}
+          </div>
           {items.length === 0 ? (
             <p className="flex flex-col items-center gap-3 py-10 text-center text-[15px]">
               <span className="grid size-16 place-items-center rounded-full bg-brand-tint text-brand" aria-hidden>
@@ -472,39 +492,35 @@ export default async function Page({
             </p>
           ) : (
             [...days.entries()].map(([date, list]) => (
-              <section key={date} aria-label={date}>
-                <h2 className="px-2 pb-1.5 text-[12px] font-semibold uppercase tracking-[0.4px] text-ink-2">{dayLabel(date, today)}</h2>
-                <ul className="overflow-hidden rounded-[18px] bg-surface-2/40">
+              <section key={date} aria-label={weekdayLabel(date, today)} className="pt-3">
+                <h2 className="px-4 pb-1 text-[19px] font-medium" style={{ fontFamily: 'var(--font-heading)' }}>{weekdayLabel(date, today)}</h2>
+                <ul>
                   {list.map((t) => {
                     const r = toRow(t, month, today, editHref);
+                    const sub = [r.categoryLabel, r.account, t.series?.type === 'recurring' ? 'Fixa' : null, shared ? r.who : null].filter(Boolean).join(' | ');
                     return (
-                      <li key={t.id} className="flex items-center gap-3 border-t border-border px-3 py-3 first:border-t-0">
-                        <Link href={r.href} className="flex min-w-0 flex-1 items-center gap-3">
-                          <CategoryIcon category={t.category} special={r.special} size={40} />
+                      <li key={t.id} className="flex items-center gap-3 px-4 py-3">
+                        <Link href={r.href} className="flex min-w-0 flex-1 items-center gap-3.5">
+                          <CategoryIcon category={t.category} special={r.special} size={46} />
                           <span className="min-w-0 flex-1">
                             <span className="flex min-w-0 items-center gap-1.5">
-                              <span className={`truncate text-[15px] ${t.ignored ? 'text-ink-3 line-through' : ''}`}>{r.title}</span>
+                              <span className={`truncate text-[16px] ${t.ignored ? 'text-ink-3 line-through' : ''}`}>{r.title}</span>
                               {r.whatsapp ? <WhatsappMark size={18} /> : null}
                             </span>
-                            <span className="block truncate text-[13px] text-ink-2">{[r.categoryLabel, r.account, shared ? r.who : null].filter(Boolean).join(' · ')}</span>
-                          </span>
-                          <span className={`num shrink-0 whitespace-nowrap text-[15px] font-semibold ${r.tone === 'income' ? 'text-income' : r.tone === 'expense' ? 'text-expense' : r.tone === 'muted' ? 'text-ink-3 line-through' : ''}`}>
-                            {r.sign ? `${r.sign} ` : ''}
-                            {formatBRL(r.amount)}
+                            <span className="block truncate text-[14px] text-ink-2">{sub}</span>
                           </span>
                         </Link>
-                        {r.toggle ? <MobileToggle row={r} ws={ws} canWrite={canWrite} /> : null}
+                        <span className="flex shrink-0 flex-col items-end gap-1">
+                          <Link href={r.href} className={`num sensitive whitespace-nowrap text-[16px] ${r.tone === 'income' ? 'text-income' : r.tone === 'expense' ? 'text-expense' : r.tone === 'muted' ? 'text-ink-3 line-through' : ''}`}>
+                            {r.tone === 'income' ? '+ ' : ''}
+                            {formatBRL(r.amount)}
+                          </Link>
+                          {r.toggle ? <MobileToggle row={r} ws={ws} canWrite={canWrite} /> : null}
+                        </span>
                       </li>
                     );
                   })}
                 </ul>
-                {dayFooter[date] ? (
-                  <p className="mt-2 text-center">
-                    <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-surface-2 px-3.5 text-[12px]">
-                      {dayFooter[date].label} <span className={`num font-semibold ${dayFooter[date].value < 0 ? 'text-expense' : ''}`}>{formatBRL(dayFooter[date].value)}</span>
-                    </span>
-                  </p>
-                ) : null}
               </section>
             ))
           )}
@@ -577,16 +593,23 @@ export default async function Page({
 
 function MobileToggle({ row, ws, canWrite }: { row: Row; ws: string; canWrite: boolean }) {
   const { paid, late, word } = row.toggle!;
-  const Icon = paid ? CircleCheck : late ? CircleAlert : Clock;
-  const color = paid ? 'text-income' : late ? 'text-expense' : 'text-warning';
-  const icon = <Icon size={22} strokeWidth={2} className={color} aria-hidden />;
+  // Pendente: alfinete vermelho (como no Mobills); pago: visto verde discreto.
+  const icon = paid ? (
+    <span className="grid size-6 place-items-center rounded-full bg-income-tint text-income" aria-hidden>
+      <CircleCheck size={16} strokeWidth={2.25} />
+    </span>
+  ) : (
+    <span className={`grid size-6 place-items-center rounded-full text-white ${late ? 'bg-expense' : 'bg-expense/80'}`} aria-hidden>
+      <Pin size={13} strokeWidth={2.25} />
+    </span>
+  );
   if (!canWrite) return <span title={word}>{icon}</span>;
   return (
     <form action={togglePaidAction}>
       <input type="hidden" name="workspaceId" value={ws} />
       <input type="hidden" name="id" value={row.id} />
       <input type="hidden" name="paid" value={paid ? '0' : '1'} />
-      <button aria-label={`${word}. Alternar situação de ${row.title}`} className="grid size-10 place-items-center rounded-full hover:bg-surface-2">
+      <button aria-label={`${word}. Alternar situação de ${row.title}`} title={word} className="-m-2 grid place-items-center rounded-full p-2 hover:bg-surface-2">
         {icon}
       </button>
     </form>
