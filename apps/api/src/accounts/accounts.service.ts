@@ -27,6 +27,7 @@ export class AccountsService {
       await requireWorkspace(tx, workspaceId);
       const accounts = await tx.account.findMany({
         where: { workspaceId, archivedAt: opts.archived ? { not: null } : null },
+        include: { institution: { select: { id: true, name: true, code: true, color: true } } },
         orderBy: { createdAt: 'asc' },
       });
       const balances = await tx.$queryRaw<
@@ -59,6 +60,7 @@ export class AccountsService {
           name: a.name,
           type: a.type,
           color: a.color,
+          institution: a.institution,
           includeInTotal: a.includeInTotal,
           archived: a.archivedAt !== null,
           openingDate: toIsoDate(a.openingDate),
@@ -74,6 +76,7 @@ export class AccountsService {
   create(userId: string, workspaceId: string, input: CreateAccountInput) {
     return this.prisma.asUser(userId, async (tx) => {
       await requireWriter(tx, workspaceId);
+      await this.checkInstitution(tx, input.institutionId);
       const account = await tx.account.create({
         data: {
           workspaceId,
@@ -83,6 +86,7 @@ export class AccountsService {
           ...(input.openingDate ? { openingDate: fromIsoDate(input.openingDate) } : {}),
           color: input.color ?? null,
           includeInTotal: input.includeInTotal,
+          institutionId: input.institutionId ?? null,
           createdBy: userId,
         },
       });
@@ -95,6 +99,7 @@ export class AccountsService {
     return this.prisma.asUser(userId, async (tx) => {
       await requireWriter(tx, workspaceId);
       const before = await this.find(tx, workspaceId, id);
+      await this.checkInstitution(tx, input.institutionId);
       await tx.account.update({
         where: { id },
         data: {
@@ -104,6 +109,7 @@ export class AccountsService {
           ...(input.openingDate !== undefined && { openingDate: fromIsoDate(input.openingDate) }),
           ...(input.color !== undefined && { color: input.color }),
           ...(input.includeInTotal !== undefined && { includeInTotal: input.includeInTotal }),
+          ...(input.institutionId !== undefined && { institutionId: input.institutionId }),
         },
       });
       await this.audit.log(tx, { actorId: userId, workspaceId, entity: 'account', entityId: id, action: 'update', before, after: input });
@@ -131,6 +137,20 @@ export class AccountsService {
       const current = toCents(row?.current_balance_cents ?? 0n);
       const diff = input.balance - current;
       if (diff === 0) throw new BadRequestException({ error: 'nothing_to_adjust', message: 'O saldo já é esse' });
+      if (input.mode === 'initial') {
+        const acc = await tx.account.findUniqueOrThrow({ where: { id }, select: { initialBalanceCents: true } });
+        await tx.account.update({ where: { id }, data: { initialBalanceCents: acc.initialBalanceCents + BigInt(diff) } });
+        await this.audit.log(tx, {
+          actorId: userId,
+          workspaceId,
+          entity: 'account',
+          entityId: id,
+          action: 'adjust_initial',
+          before: { initialBalance: toCents(acc.initialBalanceCents), balance: current },
+          after: { initialBalance: toCents(acc.initialBalanceCents) + diff, balance: input.balance },
+        });
+        return { id: null, difference: diff };
+      }
       const ws = await tx.workspace.findUniqueOrThrow({ where: { id: workspaceId }, select: { timezone: true } });
       const today = fromIsoDate(todayIn(ws.timezone));
       const t = await tx.transaction.create({
@@ -138,7 +158,7 @@ export class AccountsService {
           workspaceId,
           kind: 'adjustment',
           amountCents: BigInt(diff),
-          description: 'Reajuste de saldo',
+          description: input.description || 'Reajuste de saldo',
           competenceDate: today,
           dueDate: today,
           status: 'paid',
@@ -151,6 +171,12 @@ export class AccountsService {
       await this.audit.log(tx, { actorId: userId, workspaceId, entity: 'account', entityId: id, action: 'adjust', before: { balance: current }, after: { balance: input.balance, transactionId: t.id } });
       return { id: t.id, difference: diff };
     });
+  }
+
+  private async checkInstitution(tx: Tx, institutionId: string | null | undefined) {
+    if (!institutionId) return;
+    const found = await tx.institution.findUnique({ where: { id: institutionId }, select: { id: true } });
+    if (!found) throw new BadRequestException({ error: 'invalid_institution', message: 'Instituição não encontrada' });
   }
 
   private async find(tx: Tx, workspaceId: string, id: string, includeArchived = false) {

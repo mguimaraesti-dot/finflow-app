@@ -29,7 +29,7 @@ export const appRole = new PrismaClient({ datasources: { db: { url: TEST_DB_APP 
 
 export async function resetDatabase() {
   const tables = await owner.$queryRaw<{ tablename: string }[]>`
-    SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`;
+    SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename NOT IN ('_prisma_migrations', 'institutions')`;
   const list = tables.map((t) => `"public"."${t.tablename}"`).join(', ');
   if (list) await owner.$executeRawUnsafe(`TRUNCATE ${list} RESTART IDENTITY CASCADE`);
 }

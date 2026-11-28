@@ -16,6 +16,28 @@ afterAll(async () => {
 });
 
 describe('contas', () => {
+  it('lista instituições e liga a conta a uma delas; reajuste pode mudar o saldo inicial', async () => {
+    const ana = await registerUser(app, 'Ana');
+    const ws = ana.personalId;
+    const inst = (await api(app, ana).get('/institutions').expect(200)).body;
+    const santander = inst.find((i: { code: string }) => i.code === '033');
+    expect(santander).toMatchObject({ name: 'Santander', color: '#ec0000' });
+
+    const acc = await api(app, ana)
+      .post(`/workspaces/${ws}/accounts`, { name: 'Conta Marcelo', type: 'meal_voucher', initialBalance: 100000, institutionId: santander.id })
+      .expect(201);
+    let list = (await api(app, ana).get(`/workspaces/${ws}/accounts`).expect(200)).body;
+    expect(list[0]).toMatchObject({ type: 'meal_voucher', institution: { name: 'Santander' } });
+
+    await api(app, ana).post(`/workspaces/${ws}/accounts/${acc.body.id}/adjust`, { balance: 90000, mode: 'initial' }).expect(201);
+    list = (await api(app, ana).get(`/workspaces/${ws}/accounts`).expect(200)).body;
+    expect(list[0]).toMatchObject({ initialBalance: 90000, currentBalance: 90000 });
+    const month = todayIn('America/Sao_Paulo').slice(0, 7);
+    expect((await api(app, ana).get(`/workspaces/${ws}/transactions?month=${month}`).expect(200)).body.items).toHaveLength(0);
+
+    await api(app, ana).post(`/workspaces/${ws}/accounts`, { name: 'X', type: 'cash', institutionId: '7b8c1c5e-4e0a-4b8f-9f3e-2d6a1b0c9e11' }).expect(400);
+  });
+
   it('edita, arquiva, desarquiva e reajusta o saldo', async () => {
     const ana = await registerUser(app, 'Ana');
     const ws = ana.personalId;

@@ -193,6 +193,8 @@ model Institution {
   name     String
   code     String? @unique
   logoPath String? @map("logo_path")
+  /// Cor da marca, para o círculo com as iniciais (não guardamos logotipos de terceiros).
+  color    String?
 
   accounts    Account[]
   creditCards CreditCard[]
@@ -206,6 +208,7 @@ enum AccountType {
   cash
   digital
   investment
+  meal_voucher
   other
 
   @@map("account_type")

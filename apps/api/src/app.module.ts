@@ -4,6 +4,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AccountsController } from './accounts/accounts.controller';
 import { AccountsService } from './accounts/accounts.service';
+import { InstitutionsController } from './accounts/institutions.controller';
 import { AuthController } from './auth/auth.controller';
 import { CardsController } from './cards/cards.controller';
 import { CardsService } from './cards/cards.service';
@@ -48,7 +49,7 @@ export class AppModule {
           skipIf: () => config.NODE_ENV === 'test',
         }),
       ],
-      controllers: [HealthController, AuthController, WorkspacesController, AccountsController, TransactionsController, CardsController, TransfersController],
+      controllers: [HealthController, AuthController, WorkspacesController, AccountsController, InstitutionsController, TransactionsController, CardsController, TransfersController],
       providers: [
         { provide: APP_CONFIG, useValue: config },
         PrismaService,

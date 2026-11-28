@@ -49,7 +49,7 @@ export const createInviteSchema = z.object({
 
 export const acceptInviteSchema = z.object({ token: z.string().min(32).max(256) });
 
-export const ACCOUNT_TYPES = ['checking', 'savings', 'cash', 'digital', 'investment', 'other'] as const;
+export const ACCOUNT_TYPES = ['checking', 'cash', 'savings', 'investment', 'meal_voucher', 'digital', 'other'] as const;
 export type AccountType = (typeof ACCOUNT_TYPES)[number];
 
 export const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
@@ -58,7 +58,8 @@ export const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
   cash: 'Dinheiro',
   digital: 'Conta digital',
   investment: 'Investimentos',
-  other: 'Outra',
+  meal_voucher: 'VR/VA',
+  other: 'Outros',
 };
 
 const cents = z.number().int().refine(Number.isSafeInteger, 'Valor fora do limite');
@@ -74,6 +75,7 @@ export const createAccountSchema = z.object({
     .regex(/^#[0-9a-f]{6}$/i, 'Cor inválida')
     .optional(),
   includeInTotal: z.boolean().default(true),
+  institutionId: z.string().uuid().nullable().optional(),
 });
 export type CreateAccountInput = z.infer<typeof createAccountSchema>;
 
@@ -85,13 +87,21 @@ export const updateAccountSchema = z
     openingDate: isoDate,
     color: z.string().regex(/^#[0-9a-f]{6}$/i, 'Cor inválida').nullable(),
     includeInTotal: z.boolean(),
+    institutionId: z.string().uuid().nullable(),
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, 'Nada para alterar');
 export type UpdateAccountInput = z.infer<typeof updateAccountSchema>;
 
-/** Reajuste de saldo: informa quanto a conta tem de verdade hoje; a diferença vira um ajuste. */
-export const adjustBalanceSchema = z.object({ balance: cents });
+/**
+ * Reajuste de saldo: informa quanto a conta tem de verdade hoje. `transaction` registra a diferença
+ * como um lançamento de ajuste (o histórico fica); `initial` corrige o saldo inicial (refaz o passado).
+ */
+export const adjustBalanceSchema = z.object({
+  balance: cents,
+  mode: z.enum(['transaction', 'initial']).default('transaction'),
+  description: z.string().trim().max(120).optional(),
+});
 export type AdjustBalanceInput = z.infer<typeof adjustBalanceSchema>;
 
 /** Cores sugeridas para contas (a pessoa pode escolher outra). */
