@@ -24,15 +24,27 @@ export function AppShell({
   active,
   current,
   children,
+  accent,
 }: {
   me: Me;
   workspaces: WorkspaceSummary[];
   active: WorkspaceSummary;
   current: string;
   children: React.ReactNode;
+  /** Troca a cor de destaque da tela (como no Mobills: verde receitas, vermelho despesas, azul transferências). */
+  accent?: 'income' | 'expense' | 'transfer';
 }) {
+  const color = accent === 'income' ? 'var(--income)' : accent === 'expense' ? 'var(--expense)' : accent === 'transfer' ? 'var(--info)' : null;
+  const style = color
+    ? ({
+        '--brand': color,
+        '--brand-strong': `color-mix(in srgb, ${color} 75%, var(--ink))`,
+        '--brand-tint': `color-mix(in srgb, ${color} 18%, transparent)`,
+        '--on-brand': '#ffffff',
+      } as React.CSSProperties)
+    : undefined;
   return (
-    <div className="flex min-h-dvh">
+    <div className="flex min-h-dvh" style={style}>
       {/* Computador: trilho estreito só com ícones (rótulo pequeno embaixo) */}
       <aside className="sticky top-0 hidden h-dvh w-[90px] shrink-0 flex-col items-center gap-1 bg-surface py-5 md:flex">
         <Link href="/inicio" aria-label="FinFlow, início" className="mb-3 grid size-10 place-items-center rounded-[14px] bg-brand-tint text-[17px] font-bold text-brand-strong" style={{ fontFamily: 'var(--font-heading)' }}>

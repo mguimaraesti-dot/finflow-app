@@ -12,8 +12,10 @@ import {
   EllipsisVertical,
   Filter,
   Landmark,
+  Plus,
   Scale,
   Search,
+  SearchX,
   X,
 } from 'lucide-react';
 import { formatBRL, isValidMonth, shiftMonth, todayIn } from '@finflow/shared';
@@ -110,6 +112,9 @@ function toRow(t: TransactionItem, month: string, today: string): Row {
           : t.kind === 'adjustment'
             ? { text: 'Ajuste', tone: 'neutral' }
             : null,
+    from: t.account?.name,
+    to: t.transfer?.to?.name,
+    notes: t.notes,
   };
 }
 
@@ -202,20 +207,55 @@ export default async function Page({
   const eod = isCurrent ? endOfDayBalances(data.items, accounts, today) : {};
   const dayFooter: Record<string, { label: string; value: number }> = {};
   for (const d of new Set(items.map((i) => i.date))) {
-    if (isCurrent) dayFooter[d] = { label: d > today ? 'Saldo previsto do final do dia' : 'Saldo do final do dia', value: eod[d] ?? 0 };
-    else {
-      const spent = items.filter((t) => t.date === d && t.kind === 'expense' && !t.ignored).reduce((s, t) => s + t.amount, 0);
-      if (spent > 0) dayFooter[d] = { label: 'Neste dia você gastou', value: spent };
+    const ofDay = (kind: 'income' | 'expense') => items.filter((t) => t.date === d && t.kind === kind && !t.ignored).reduce((s, t) => s + t.amount, 0);
+    if (f.type === 'transferencias') continue;
+    if (f.type === 'despesas' || (!isCurrent && f.type !== 'receitas')) {
+      if (ofDay('expense') > 0) dayFooter[d] = { label: 'Neste dia você gastou', value: ofDay('expense') };
+    } else if (f.type === 'receitas') {
+      if (ofDay('income') > 0) dayFooter[d] = { label: 'Neste dia você recebeu', value: ofDay('income') };
+    } else {
+      dayFooter[d] = { label: d > today ? 'Saldo previsto do final do dia' : 'Saldo do final do dia', value: eod[d] ?? 0 };
     }
   }
   const rows = items.map((t) => toRow(t, month, today));
   const days = new Map<string, TransactionItem[]>();
   for (const item of items) days.set(item.date, [...(days.get(item.date) ?? []), item]);
   const typeLabel = TYPES.find(([k]) => k === f.type)![1];
-  const emptyText = data.items.length === 0 ? 'Nenhuma transação neste mês.' : 'Nada encontrado com esses filtros.';
+
+  // Como no Mobills: cada tipo tem cor e resumo próprios.
+  const accent = f.type === 'receitas' ? 'income' : f.type === 'despesas' ? 'expense' : f.type === 'transferencias' ? 'transfer' : undefined;
+  const sumOf = (pred: (t: TransactionItem) => boolean) => data.items.filter((t) => !t.ignored && pred(t)).reduce((s, t) => s + t.amount, 0);
+  const summary: { label: string; value: number; color: string; icon: typeof ArrowUp; href: string }[] =
+    f.type === 'receitas'
+      ? [
+          { label: 'Receitas pendentes', value: sumOf((t) => isAccountMovement(t) && t.kind === 'income' && t.status === 'pending'), color: 'bg-income', icon: Clock, href: qs({ filtro: 'receitas', situacao: 'pendente' }) },
+          { label: 'Receitas recebidas', value: sumOf((t) => isAccountMovement(t) && t.kind === 'income' && t.status === 'paid'), color: 'bg-income', icon: CircleCheck, href: qs({ filtro: 'receitas', situacao: 'pago' }) },
+          { label: 'Total', value: data.summary.income, color: 'bg-income', icon: Scale, href: qs({ filtro: 'receitas', situacao: '' }) },
+        ]
+      : f.type === 'despesas'
+        ? [
+            { label: 'Despesas pendentes', value: sumOf((t) => isAccountMovement(t) && t.kind === 'expense' && t.status === 'pending'), color: 'bg-expense', icon: Clock, href: qs({ filtro: 'despesas', situacao: 'pendente' }) },
+            { label: 'Despesas pagas', value: sumOf((t) => isAccountMovement(t) && t.kind === 'expense' && t.status === 'paid'), color: 'bg-expense', icon: CircleCheck, href: qs({ filtro: 'despesas', situacao: 'pago' }) },
+            { label: 'Total', value: data.summary.expense, color: 'bg-expense', icon: Scale, href: qs({ filtro: 'despesas', situacao: '' }) },
+          ]
+        : [
+            { label: 'Saldo atual', value: balanceNow, color: 'bg-balance', icon: Landmark, href: '/contas' },
+            { label: 'Receitas', value: data.summary.income, color: 'bg-income', icon: ArrowUp, href: qs({ filtro: 'receitas' }) },
+            { label: 'Despesas', value: data.summary.expense, color: 'bg-expense', icon: ArrowDown, href: qs({ filtro: 'despesas' }) },
+            { label: 'Balanço mensal', value: data.summary.result, color: 'bg-credit', icon: Scale, href: qs({ filtro: 'todos' }) },
+          ];
+  const newButton =
+    f.type === 'receitas'
+      ? { label: 'Nova receita', href: '/lancamentos/novo?tipo=receita' }
+      : f.type === 'despesas'
+        ? { label: 'Nova despesa', href: `/lancamentos/novo?mes=${month}` }
+        : f.type === 'transferencias'
+          ? { label: 'Nova transferência', href: '/lancamentos/novo?tipo=transferencia' }
+          : null;
+  const emptyText = 'Nenhum resultado';
 
   return (
-    <AppShell {...ctx} current="/lancamentos">
+    <AppShell {...ctx} current="/lancamentos" accent={accent}>
       <h1 className="text-[26px] md:text-[32px]">Transações</h1>
 
       {sp.desfazer ? (
@@ -244,6 +284,11 @@ export default async function Page({
         </details>
 
         <div className="flex items-center gap-2">
+          {newButton && canWrite ? (
+            <Link href={newButton.href} className="hidden h-12 items-center gap-2 rounded-full bg-surface px-5 text-[13px] font-semibold uppercase tracking-[0.4px] text-brand-strong hover:bg-surface-2 sm:flex">
+              <Plus size={18} aria-hidden /> {newButton.label}
+            </Link>
+          ) : null}
           <details className="relative">
             <summary className={iconBtn} aria-label="Buscar">
               <Search size={20} aria-hidden />
@@ -344,11 +389,10 @@ export default async function Page({
         </p>
       ) : null}
 
-      <section className="grid grid-cols-2 gap-2.5 md:gap-4 xl:grid-cols-4">
-        <SummaryCard label="Saldo atual" value={balanceNow} color="bg-balance" icon={Landmark} href="/inicio" />
-        <SummaryCard label="Receitas" value={data.summary.income} color="bg-income" icon={ArrowUp} href={qs({ filtro: 'receitas' })} />
-        <SummaryCard label="Despesas" value={data.summary.expense} color="bg-expense" icon={ArrowDown} href={qs({ filtro: 'despesas' })} />
-        <SummaryCard label="Balanço mensal" value={data.summary.result} color="bg-credit" icon={Scale} href={qs({ filtro: 'todos' })} />
+      <section className="grid grid-cols-2 gap-2.5 md:gap-4 xl:grid-cols-4 max-xl:[&>*:last-child:nth-child(odd)]:col-span-2">
+        {summary.map((c) => (
+          <SummaryCard key={c.label} {...c} />
+        ))}
       </section>
 
       <section className="overflow-visible rounded-[25px] bg-surface shadow-[0_2px_1px_-1px_rgba(0,0,0,.2),0_1px_1px_0_rgba(0,0,0,.14),0_1px_3px_0_rgba(0,0,0,.12)]">
@@ -366,13 +410,25 @@ export default async function Page({
 
         {/* Computador: tabela */}
         <div className="hidden lg:block">
-          <TransactionsTable rows={rows} dayFooter={dayFooter} workspaceId={ws} month={month} canWrite={canWrite} shared={shared} emptyText={emptyText} />
+          <TransactionsTable
+            rows={rows}
+            dayFooter={dayFooter}
+            workspaceId={ws}
+            month={month}
+            canWrite={canWrite}
+            shared={shared}
+            emptyText={emptyText}
+            variant={f.type === 'transferencias' ? 'transfer' : 'default'}
+          />
         </div>
 
         {/* Celular e tablet: lista por dia */}
         <div className="flex flex-col gap-4 px-3 pb-4 lg:hidden">
           {items.length === 0 ? (
-            <p className="py-8 text-center text-[15px] text-ink-2">
+            <p className="flex flex-col items-center gap-3 py-10 text-center text-[15px]">
+              <span className="grid size-16 place-items-center rounded-full bg-brand-tint text-brand" aria-hidden>
+                <SearchX size={30} />
+              </span>
               {emptyText}
               {canWrite && data.items.length === 0 ? (
                 <>

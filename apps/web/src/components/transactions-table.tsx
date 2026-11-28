@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { Fragment, useMemo, useState } from 'react';
-import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, Clock, EllipsisVertical, Pencil, Trash2 } from 'lucide-react';
+import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, Clock, EllipsisVertical, Pencil, SearchX, Trash2 } from 'lucide-react';
 import { formatBRL } from '@finflow/shared';
 import { bulkDeleteAction, bulkPaidAction, togglePaidAction } from '@/app/transaction-actions';
 import { CategoryIcon, type IconSpecial } from './category-icon';
@@ -24,6 +24,10 @@ export interface Row {
   /** pago/pendente alternável na própria linha e nas ações em lote */
   toggle: { paid: boolean; late: boolean; word: string } | null;
   badge: { text: string; tone: 'ok' | 'warn' | 'neutral' } | null;
+  /** Só transferências: origem, destino e observação. */
+  from?: string;
+  to?: string;
+  notes?: string | null;
 }
 
 const PAGE_SIZES = [25, 50, 100] as const;
@@ -80,6 +84,7 @@ export function TransactionsTable({
   canWrite,
   shared,
   emptyText,
+  variant = 'default',
 }: {
   rows: Row[];
   /** Pílula ao fim de cada dia: saldo do final do dia (mês atual) ou gasto do dia. */
@@ -89,7 +94,11 @@ export function TransactionsTable({
   canWrite: boolean;
   shared: boolean;
   emptyText: string;
+  /** Transferências têm colunas próprias: De, Para e Observação. */
+  variant?: 'default' | 'transfer';
 }) {
+  const isTransfer = variant === 'transfer';
+  const cols = isTransfer ? 6 : shared ? 9 : 8;
   const [size, setSize] = useState<(typeof PAGE_SIZES)[number]>(50);
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -149,6 +158,16 @@ export function TransactionsTable({
 
       <table className="w-full table-fixed text-left text-[14px]">
         <thead className="bg-surface-2/60">
+          {isTransfer ? (
+            <tr className="text-[13px] font-semibold">
+              <th scope="col" className="w-[14%] py-4 pl-6">Data</th>
+              <th scope="col" className="py-4">Observação</th>
+              <th scope="col" className="w-[18%] py-4">De</th>
+              <th scope="col" className="w-[18%] py-4">Para</th>
+              <th scope="col" className="w-[14%] py-4 pr-4 text-right">Valor</th>
+              <th scope="col" className="w-[76px] py-4 pr-6 text-right">Ações</th>
+            </tr>
+          ) : (
           <tr className="text-[13px] font-semibold">
             <th scope="col" className="w-[64px] py-4 pl-6">
               {canWrite ? (
@@ -176,11 +195,17 @@ export function TransactionsTable({
             <th scope="col" className="w-[13%] py-4 pr-4 text-right">Valor</th>
             <th scope="col" className="w-[76px] py-4 pr-6 text-right">Ações</th>
           </tr>
+          )}
         </thead>
         <tbody>
           {visible.length === 0 ? (
             <tr>
-              <td colSpan={shared ? 9 : 8} className="px-6 py-10 text-center text-ink-2">{emptyText}</td>
+              <td colSpan={cols} className="px-6 py-14 text-center">
+                <span className="mx-auto mb-3 grid size-16 place-items-center rounded-full bg-brand-tint text-brand" aria-hidden>
+                  <SearchX size={30} />
+                </span>
+                <span className="text-[15px] font-medium">{emptyText}</span>
+              </td>
             </tr>
           ) : (
             visible.map((r, i) => {
@@ -188,6 +213,19 @@ export function TransactionsTable({
               const footer = lastOfDay ? dayFooter[r.date] : undefined;
               return (
                 <Fragment key={r.id}>
+                  {isTransfer ? (
+                    <tr className="border-b border-border hover:bg-surface-2/40">
+                      <td className="num py-3.5 pl-6 text-ink-2">{fullDate(r.date)}</td>
+                      <td className="truncate py-3.5 pr-3">
+                        <Link href={r.href} className="hover:underline">{r.notes || r.title}</Link>
+                      </td>
+                      <td className="truncate py-3.5 pr-3">{r.from}</td>
+                      <td className="truncate py-3.5 pr-3">{r.to}</td>
+                      <td className="num py-3.5 pr-4 text-right font-semibold">{formatBRL(r.amount)}</td>
+                      <td className="py-3.5 pr-6 text-right">{canWrite ? <RowMenu href={r.href} label={r.title} /> : null}</td>
+                    </tr>
+                  ) : (
+                  <>
                   <tr className={`hover:bg-surface-2/40 ${selected.has(r.id) ? 'bg-brand-tint/60' : ''}`}>
                     <td className="py-3 pl-6">
                       {canWrite && r.toggle ? (
@@ -220,7 +258,7 @@ export function TransactionsTable({
                   </tr>
                   {footer ? (
                     <tr>
-                      <td colSpan={shared ? 9 : 8} className="pb-3 text-center">
+                      <td colSpan={cols} className="pb-3 text-center">
                         <span className="inline-flex h-9 items-center gap-1.5 rounded-full bg-surface-2 px-4 text-[13px]">
                           {footer.label} <span className={`num font-semibold ${footer.value < 0 ? 'text-expense' : ''}`}>{formatBRL(footer.value)}</span>
                         </span>
@@ -228,8 +266,10 @@ export function TransactionsTable({
                     </tr>
                   ) : (
                     <tr aria-hidden>
-                      <td colSpan={shared ? 9 : 8} className="h-px bg-border p-0" />
+                      <td colSpan={cols} className="h-px bg-border p-0" />
                     </tr>
+                  )}
+                  </>
                   )}
                 </Fragment>
               );
