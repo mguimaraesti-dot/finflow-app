@@ -22,6 +22,8 @@ const envSchema = z.object({
   WHATSAPP_VERIFY_TOKEN: z.string().min(16).optional(),
   /** Número exibido para a pessoa salvar nos contatos, ex.: +1 555 123 4567. */
   WHATSAPP_DISPLAY_NUMBER: z.string().optional(),
+  /** ID da conta do WhatsApp Business (WABA) na Meta; usado para inscrever o app nos webhooks. */
+  WHATSAPP_BUSINESS_ACCOUNT_ID: z.string().regex(/^\d+$/).optional(),
   WHATSAPP_GRAPH_VERSION: z.string().regex(/^v\d+\.\d+$/).default('v25.0'),
 });
 

@@ -41,3 +41,22 @@ export async function whatsappUnlinkAction() {
   await api('/me/whatsapp', { method: 'DELETE' });
   revalidatePath('/whatsapp');
 }
+
+interface MetaCheck {
+  before: { ok: boolean; apps: { name: string; override: string | null }[]; error?: string };
+  result: { ok: boolean; error?: string };
+  after: { ok: boolean; apps: { name: string; override: string | null }[]; error?: string };
+}
+
+/** Inscreve o app nos webhooks da conta do WhatsApp na Meta e conta o que mudou. */
+export async function whatsappMetaCheckAction(_: FormState): Promise<FormState> {
+  try {
+    const r = await api<MetaCheck>('/me/whatsapp/meta-check', { method: 'POST' });
+    const show = (s: MetaCheck['before']) =>
+      !s.ok ? `erro (${s.error})` : s.apps.length === 0 ? 'nenhum app inscrito' : s.apps.map((a) => `${a.name}${a.override ? ' → desviado para outro endereço' : ''}`).join(', ');
+    if (!r.result.ok) return { ok: false, message: `A Meta recusou a inscrição: ${r.result.error}. Antes: ${show(r.before)}.` };
+    return { ok: true, message: `Pronto. Antes: ${show(r.before)}. Agora: ${show(r.after)}. Mande a mensagem de novo.` };
+  } catch (e) {
+    return failure(e);
+  }
+}

@@ -144,6 +144,18 @@ export class WhatsappService {
     });
   }
 
+  /**
+   * Garante que a Meta envie as mensagens do número para este app: inscreve o app na conta do
+   * WhatsApp (sem desvio de URL) e devolve como estava antes e como ficou.
+   */
+  async metaCheck() {
+    const before = await this.sender.subscriptions();
+    const result = await this.sender.subscribe();
+    const after = await this.sender.subscriptions();
+    this.log.log(`inscrição na Meta: antes=${JSON.stringify(before)} resultado=${JSON.stringify(result)} depois=${JSON.stringify(after)}`);
+    return { before, result, after };
+  }
+
   // ---------- Webhook da Meta ----------
 
   /** Confere o cabeçalho X-Hub-Signature-256 (HMAC-SHA256 do corpo com a chave secreta do app). */

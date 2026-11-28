@@ -6,7 +6,7 @@ import { AppShell } from '@/components/app-shell';
 import { api } from '@/lib/api';
 import { getContext } from '@/lib/session';
 import type { AccountSummary } from '@/lib/types';
-import { ConnectForm, DestinationForm } from './connect';
+import { ConnectForm, DestinationForm, MetaCheck } from './connect';
 
 export const metadata: Metadata = { title: 'WhatsApp' };
 
@@ -122,6 +122,7 @@ export default async function Page() {
                   </div>
                 </details>
               ) : null}
+              <MetaCheck />
             </>
           ) : canWrite ? (
             <>
@@ -137,6 +138,7 @@ export default async function Page() {
                 Os lançamentos vão para o espaço <strong>{ctx.active.name}</strong>. Para usar outro, troque o espaço no topo antes de gerar o código.
               </p>
               <ConnectForm workspaceId={ctx.active.id} accounts={options} number={status.number} />
+              <MetaCheck />
             </>
           ) : (
             <p className="text-[14px] text-ink-2">Você tem acesso só de leitura no espaço {ctx.active.name}. Troque para um espaço seu para conectar o WhatsApp.</p>

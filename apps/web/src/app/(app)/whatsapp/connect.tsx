@@ -2,7 +2,7 @@
 
 import { useActionState } from 'react';
 import { Copy, ExternalLink } from 'lucide-react';
-import { whatsappCodeAction, whatsappDestinationAction } from '@/app/whatsapp-actions';
+import { whatsappCodeAction, whatsappDestinationAction, whatsappMetaCheckAction } from '@/app/whatsapp-actions';
 import { FormMessage, SubmitButton } from '@/components/ui';
 
 interface Option {
@@ -77,5 +77,19 @@ export function DestinationForm({ workspaceId, accounts, accountId }: { workspac
       <FormMessage state={state} />
       <SubmitButton variant="secondary" className="self-start">Salvar</SubmitButton>
     </form>
+  );
+}
+
+export function MetaCheck() {
+  const [state, action] = useActionState(whatsappMetaCheckAction, null);
+  return (
+    <details className="rounded-[16px] border border-border px-4 py-3">
+      <summary className="cursor-pointer text-[14px] font-semibold text-brand">As mensagens não estão chegando?</summary>
+      <form action={action} className="flex flex-col gap-3 pt-3">
+        <p className="text-[13px] text-ink-2">Liga de novo o FinFlow à conta do WhatsApp na Meta, para que as mensagens do número venham para cá.</p>
+        <FormMessage state={state} />
+        <SubmitButton variant="secondary" className="self-start">Verificar ligação com a Meta</SubmitButton>
+      </form>
+    </details>
   );
 }

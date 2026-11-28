@@ -42,6 +42,13 @@ export class WhatsappController {
     return this.whatsapp.history(user.userId);
   }
 
+  @Post('meta-check')
+  @HttpCode(200)
+  metaCheck() {
+    if (!this.whatsapp.enabled) throw new ServiceUnavailableException({ error: 'whatsapp_disabled', message: 'Integração com WhatsApp ainda não configurada' });
+    return this.whatsapp.metaCheck();
+  }
+
   @Post('code')
   code(@CurrentUser() user: AuthUser, @Body(new ZodPipe(destinationSchema)) body: Destination) {
     if (!this.whatsapp.enabled) throw new ServiceUnavailableException({ error: 'whatsapp_disabled', message: 'Integração com WhatsApp ainda não configurada' });
