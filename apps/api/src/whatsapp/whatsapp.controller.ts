@@ -94,8 +94,15 @@ export class WhatsappWebhookController {
   @Post()
   @HttpCode(200)
   async receive(@Req() req: RawBodyRequest<Request>, @Headers('x-hub-signature-256') signature: string | undefined, @Body() body: WebhookPayload) {
-    if (!this.whatsapp.enabled) throw new ServiceUnavailableException({ error: 'whatsapp_disabled' });
-    if (!this.whatsapp.validSignature(req.rawBody, signature)) throw new ForbiddenException({ error: 'invalid_signature' });
+    if (!this.whatsapp.enabled) {
+      this.log.warn('webhook recebido com a integração desligada (faltam variáveis WHATSAPP_*)');
+      throw new ServiceUnavailableException({ error: 'whatsapp_disabled' });
+    }
+    if (!this.whatsapp.validSignature(req.rawBody, signature)) {
+      this.log.warn(`webhook recusado: assinatura ${signature ? 'não confere (confira WHATSAPP_APP_SECRET)' : 'ausente'}; corpo ${req.rawBody ? 'presente' : 'ausente'}`);
+      throw new ForbiddenException({ error: 'invalid_signature' });
+    }
+    this.log.log('webhook recebido');
     // Responde só depois de processar: na Vercel a função termina junto com a resposta.
     await this.whatsapp.handle(body);
     return { received: true };
