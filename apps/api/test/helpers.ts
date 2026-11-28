@@ -19,6 +19,7 @@ export const testConfig: AppConfig = {
   API_CORS_ORIGIN: 'http://localhost:3000',
   WEB_URL: 'http://localhost:3000',
   PASSWORD_AUTH: 'on',
+  DB_ROLE_GUARD: 'enforce',
 };
 
 /** Conexão de dono do schema: só para limpar o banco e inspecionar, nunca no app. */

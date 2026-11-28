@@ -1,4 +1,4 @@
-import { Controller, Get, Module, type DynamicModule } from '@nestjs/common';
+import { Controller, Get, Module, ServiceUnavailableException, type DynamicModule } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
@@ -30,7 +30,8 @@ class HealthController {
   @Public()
   @Get()
   async health() {
-    await this.prisma.client.$queryRaw`SELECT 1`;
+    const db = await this.prisma.dbRole();
+    if (!db.safe) throw new ServiceUnavailableException({ status: 'unsafe_db_role', reason: db.reason });
     return { status: 'ok' };
   }
 }

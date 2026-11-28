@@ -70,7 +70,7 @@ export class InvitesService {
 
   revoke(userId: string, workspaceId: string, inviteId: string) {
     return this.prisma.asUser(userId, async (tx) => {
-      await requireWorkspace(tx, workspaceId);
+      await requireOwner(tx, workspaceId);
       const updated = await tx.invite.updateMany({
         where: { id: inviteId, workspaceId, acceptedAt: null, revokedAt: null },
         data: { revokedAt: new Date() },

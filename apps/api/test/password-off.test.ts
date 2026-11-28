@@ -30,3 +30,9 @@ describe('só login com Google (PASSWORD_AUTH=off)', () => {
     }
   });
 });
+
+describe('trava do papel do banco', () => {
+  it('com o papel da aplicação, /health responde ok', async () => {
+    await request(app.getHttpServer()).get('/health').expect(200);
+  });
+});

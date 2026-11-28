@@ -11,6 +11,8 @@ const envSchema = z.object({
   SUPABASE_URL: z.string().url().optional(),
   /** off = só login com Google: cadastro, login e recuperação por senha respondem 403. */
   PASSWORD_AUTH: z.enum(['on', 'off']).default('on'),
+  /** enforce = recusa requisições se o papel do banco ignorar RLS; warn = só avisa no log e no /health. */
+  DB_ROLE_GUARD: z.enum(['enforce', 'warn']).default('enforce'),
   SUPABASE_PUBLISHABLE_KEY: z.string().min(10).optional(),
 });
 
