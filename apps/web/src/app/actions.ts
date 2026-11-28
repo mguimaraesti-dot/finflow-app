@@ -1,5 +1,7 @@
 'use server';
 
+import { HOME_WIDGETS } from '@/lib/home';
+
 import {
   createAccountSchema,
   createInviteSchema,
@@ -160,4 +162,14 @@ export async function setNavAction(form: FormData) {
   } else {
     jar.delete('ff_nav');
   }
+}
+
+/** Quadros escondidos no Dashboard; a lista vem marcada (visível) no formulário. */
+export async function setHomeWidgetsAction(form: FormData) {
+  const shown = new Set(form.getAll('show').map(String));
+  const hidden = HOME_WIDGETS.map(([k]) => k).filter((k) => !shown.has(k));
+  const jar = await cookies();
+  if (hidden.length === 0) jar.delete('ff_home');
+  else jar.set('ff_home', hidden.join(','), { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 365 * 86400, secure: process.env.NODE_ENV === 'production' });
+  revalidatePath('/inicio');
 }
