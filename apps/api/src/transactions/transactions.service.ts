@@ -85,7 +85,7 @@ export class TransactionsService {
         where: {
           workspaceId,
           deletedAt: null,
-          kind: { in: [...ACCOUNT_KINDS, 'invoice_payment', 'transfer_out'] },
+          kind: { in: [...ACCOUNT_KINDS, 'invoice_payment', 'transfer_out', 'adjustment'] },
           competenceDate: { gte: fromIsoDate(from), lte: fromIsoDate(to) },
         },
         include: listInclude,

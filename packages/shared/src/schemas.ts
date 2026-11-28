@@ -76,3 +76,23 @@ export const createAccountSchema = z.object({
   includeInTotal: z.boolean().default(true),
 });
 export type CreateAccountInput = z.infer<typeof createAccountSchema>;
+
+export const updateAccountSchema = z
+  .object({
+    name: z.string().trim().min(1, 'Dê um nome à conta').max(60),
+    type: z.enum(ACCOUNT_TYPES),
+    initialBalance: cents,
+    openingDate: isoDate,
+    color: z.string().regex(/^#[0-9a-f]{6}$/i, 'Cor inválida').nullable(),
+    includeInTotal: z.boolean(),
+  })
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, 'Nada para alterar');
+export type UpdateAccountInput = z.infer<typeof updateAccountSchema>;
+
+/** Reajuste de saldo: informa quanto a conta tem de verdade hoje; a diferença vira um ajuste. */
+export const adjustBalanceSchema = z.object({ balance: cents });
+export type AdjustBalanceInput = z.infer<typeof adjustBalanceSchema>;
+
+/** Cores sugeridas para contas (a pessoa pode escolher outra). */
+export const ACCOUNT_COLORS = ['#7c4dff', '#42a5f5', '#26a69a', '#66bb6a', '#ff9800', '#ef5350', '#ec407a', '#8d6e63', '#78909c'] as const;
