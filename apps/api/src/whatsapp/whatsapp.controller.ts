@@ -6,6 +6,7 @@ import {
   Get,
   Headers,
   HttpCode,
+  Logger,
   Patch,
   Post,
   Query,
@@ -63,13 +64,27 @@ export class WhatsappController {
 @SkipThrottle()
 @Controller('whatsapp/webhook')
 export class WhatsappWebhookController {
+  private readonly log = new Logger('WhatsApp');
+
   constructor(private readonly whatsapp: WhatsappService) {}
 
   @Public()
   @Get()
   verify(@Query('hub.mode') mode: string, @Query('hub.verify_token') token: string, @Query('hub.challenge') challenge: string) {
-    const expected = this.whatsapp.verifyToken;
-    if (!expected || mode !== 'subscribe' || token !== expected || !/^[\w-]{1,128}$/.test(challenge ?? '')) {
+    const expected = this.whatsapp.verifyToken?.trim();
+    const given = (token ?? '').trim();
+    // Motivo no log para diagnosticar a configuração na Meta, sem expor o token (só o tamanho).
+    const reason = !expected
+      ? 'sem WHATSAPP_VERIFY_TOKEN'
+      : mode !== 'subscribe'
+        ? `hub.mode=${String(mode).slice(0, 20)}`
+        : given !== expected
+          ? `token diferente (recebido ${given.length} caracteres, configurado ${expected.length})`
+          : !/^[\w-]{1,256}$/.test(challenge ?? '')
+            ? 'hub.challenge em formato inesperado'
+            : null;
+    if (reason) {
+      this.log.warn(`verificação do webhook recusada: ${reason}`);
       throw new ForbiddenException({ error: 'invalid_verify_token' });
     }
     return challenge;
