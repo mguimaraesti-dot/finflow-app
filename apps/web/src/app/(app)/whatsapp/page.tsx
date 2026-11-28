@@ -51,6 +51,7 @@ const EXAMPLES: [string, string][] = [
   ['Dentista 200 05/12', 'Data futura: fica a pagar'],
   ['Internet 120 pendente', 'Lança sem marcar como paga'],
   ['Salário 5000', 'Receita em Salário'],
+  ['🎤 áudio: “gastei cinquenta no mercado”', 'Áudio vira texto e é lançado do mesmo jeito'],
   ['Reembolso 80 receita', 'Receita em Outros'],
   ['desfazer', 'Apaga o último lançamento feito pelo WhatsApp'],
   ['saldo', 'Responde com o saldo das contas'],
@@ -203,7 +204,7 @@ export default async function Page() {
             ))}
           </ul>
           <p className="mt-3 text-[13px] text-ink-2">
-            A categoria vem do nome da categoria ou de palavras como mercado, uber, farmácia, aluguel e netflix. Sem data, vale hoje.
+            A categoria vem do nome da categoria ou de palavras como mercado, uber, farmácia, aluguel e netflix. Sem data, vale hoje. Áudios curtos também funcionam: confira aqui em cima o que foi entendido.
           </p>
         </section>
       </div>

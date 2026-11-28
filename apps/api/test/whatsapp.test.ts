@@ -2,6 +2,7 @@ import { createHmac } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Transcriber } from '../src/whatsapp/transcriber';
 import { WhatsappSender } from '../src/whatsapp/whatsapp.sender';
 import { api, appRole, owner, registerUser, resetDatabase, startApp, type TestUser } from './helpers';
 
@@ -12,6 +13,10 @@ const VERIFY = 'verify-token-verify-token';
 let app: INestApplication;
 let sent: { to: string; body: string }[];
 let seq = 0;
+const heard: Record<string, string> = {
+  '101': 'Gastei cinquenta reais no mercado ontem.',
+  '102': 'Hmm.',
+};
 
 beforeAll(async () => {
   ({ app } = await startApp({
@@ -20,7 +25,13 @@ beforeAll(async () => {
     WHATSAPP_APP_SECRET: SECRET,
     WHATSAPP_VERIFY_TOKEN: VERIFY,
     WHATSAPP_DISPLAY_NUMBER: '+1 555 000 0000',
+    GROQ_API_KEY: 'gsk_test_test_test_test_test',
   }));
+  // Áudio: a mídia da Meta e a Groq também são simuladas.
+  vi.spyOn(app.get(WhatsappSender), 'downloadMedia').mockImplementation(async (id: string) =>
+    id === '999' ? null : { data: Buffer.from(id), mimeType: 'audio/ogg; codecs=opus' },
+  );
+  vi.spyOn(app.get(Transcriber), 'transcribe').mockImplementation(async (audio: Buffer) => heard[audio.toString()] ?? null);
   // Nada sai para a Meta nos testes: as respostas ficam registradas aqui.
   vi.spyOn(app.get(WhatsappSender), 'send').mockImplementation(async (to: string, body: string) => {
     sent.push({ to, body });
@@ -189,5 +200,49 @@ describe('webhook do WhatsApp', () => {
 
     const bruno = await registerUser(app, 'Bruno');
     expect((await api(app, bruno).get('/me/whatsapp/messages').expect(200)).body).toEqual([]);
+  });
+
+  it('áudio: transcreve, converte números falados e lança', async () => {
+    const ana = await registerUser(app, 'Ana');
+    await account(ana, 'Nubank');
+    await connect(ana, '5511988887777');
+    const audio = (mediaId: string, id = `wamid.${++seq}`) =>
+      JSON.stringify({
+        object: 'whatsapp_business_account',
+        entry: [{ changes: [{ field: 'messages', value: { metadata: { phone_number_id: PHONE_ID }, messages: [{ id, from: '5511988887777', type: 'audio', audio: { id: mediaId, mime_type: 'audio/ogg; codecs=opus' } }] } }] }],
+      });
+
+    sent = [];
+    await post(audio('101')).expect(200);
+    expect(sent[0]!.body).toContain('Despesa lançada');
+    const row = await owner.transaction.findFirstOrThrow({ include: { category: true } });
+    expect(row).toMatchObject({ amountCents: 5000n, description: 'Mercado', source: 'whatsapp' });
+    expect(row.category?.name).toBe('Supermercado');
+
+    sent = [];
+    await post(audio('102')).expect(200);
+    expect(sent[0]!.body).toContain('Não encontrei o valor');
+    sent = [];
+    await post(audio('999')).expect(200);
+    expect(sent[0]!.body).toContain('Não consegui baixar');
+
+    const list = (await api(app, ana).get('/me/whatsapp/messages').expect(200)).body as { body: string; outcome: string }[];
+    expect(list.slice(0, 3).map((m) => [m.body, m.outcome])).toEqual([
+      ['[áudio]', 'error'],
+      ['🎤 Hmm.', 'error'],
+      ['🎤 Gastei 50 reais no mercado ontem.', 'entry'],
+    ]);
+  });
+
+  it('áudio de número desconhecido não é baixado nem transcrito', async () => {
+    const download = vi.mocked(app.get(WhatsappSender).downloadMedia);
+    download.mockClear();
+    sent = [];
+    await post(JSON.stringify({
+      object: 'whatsapp_business_account',
+      entry: [{ changes: [{ field: 'messages', value: { metadata: { phone_number_id: PHONE_ID }, messages: [{ id: 'wamid.audio-x', from: '5511900003333', type: 'audio', audio: { id: '101' } }] } }] }],
+    })).expect(200);
+    expect(sent[0]!.body).toContain('não está conectado');
+    expect(download).not.toHaveBeenCalled();
   });
 });

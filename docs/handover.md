@@ -141,6 +141,10 @@ pela migration `20261128000000`. Só nome e cor: logotipos são marcas de tercei
     `WHATSAPP_PHONE_NUMBER_ID`/`WHATSAPP_DISPLAY_NUMBER`/`WHATSAPP_BUSINESS_ACCOUNT_ID`.
   - Política de privacidade pública em `/privacidade` (exigida para publicar o app).
   - A API registra no log verificações e webhooks recusados (motivo, sem expor segredos).
+- **Áudio:** mensagens de áudio de números conectados são baixadas da Meta (`/{media-id}`) e
+  transcritas pela Groq (Whisper, `GROQ_API_KEY`, plano gratuito, `language=pt`). Valores falados por
+  extenso viram dígitos (`spokenNumbersToDigits`) e o texto segue o mesmo caminho de uma mensagem
+  digitada. Só o texto fica guardado (com 🎤 no histórico). Sem a chave, o áudio recebe pedido de texto.
 
 ## 6. Pendências e dívidas conhecidas
 

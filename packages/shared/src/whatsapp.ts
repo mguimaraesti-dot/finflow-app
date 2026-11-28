@@ -246,3 +246,81 @@ export function parseEntryMessage(text: string, ctx: ParseContext): ParseMessage
     data: { kind, amount, description, date, paid, categoryId: category?.id ?? null, categoryName: category?.name ?? null, accountId },
   };
 }
+
+// ---------- Áudio transcrito: números falados por extenso ----------
+
+const UNITS: Record<string, number> = {
+  zero: 0, um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9,
+  dez: 10, onze: 11, doze: 12, treze: 13, quatorze: 14, catorze: 14, quinze: 15, dezesseis: 16, dezessete: 17,
+  dezoito: 18, dezenove: 19, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, sessenta: 60, setenta: 70,
+  oitenta: 80, noventa: 90, cem: 100, cento: 100, duzentos: 200, duzentas: 200, trezentos: 300, trezentas: 300,
+  quatrocentos: 400, quatrocentas: 400, quinhentos: 500, quinhentas: 500, seiscentos: 600, seiscentas: 600,
+  setecentos: 700, setecentas: 700, oitocentos: 800, oitocentas: 800, novecentos: 900, novecentas: 900,
+};
+const MONEY_WORDS = new Set(['reais', 'real', 'conto', 'contos', 'pila', 'mil']);
+
+/**
+ * A transcrição às vezes escreve valores por extenso ("cinquenta reais e vinte centavos").
+ * Converte para dígitos ("50,20 reais") antes de interpretar. "um"/"uma" sozinhos são artigo,
+ * a menos que venham antes de "mil" ou de "reais".
+ */
+export function spokenNumbersToDigits(text: string): string {
+  const tokens = text.split(/(\s+)/);
+  const core = (t: string) => normalizeText(t).replace(/[^\p{L}]/gu, '');
+  const out: string[] = [];
+  let i = 0;
+  while (i < tokens.length) {
+    const word = core(tokens[i]!);
+    if (!(word in UNITS) && word !== 'mil') {
+      out.push(tokens[i]!);
+      i++;
+      continue;
+    }
+    let total = 0;
+    let current = 0;
+    let j = i;
+    let last = i;
+    let used = 0;
+    let onlyArticle = true;
+    while (j < tokens.length) {
+      const w = core(tokens[j]!);
+      if (/^\s+$/.test(tokens[j]!)) {
+        j++;
+        continue;
+      }
+      if (w in UNITS) {
+        current += UNITS[w]!;
+        if (w !== 'um' && w !== 'uma') onlyArticle = false;
+      } else if (w === 'mil') {
+        total += (current || 1) * 1000;
+        current = 0;
+        onlyArticle = false;
+      } else if (w === 'e' && used > 0) {
+        // "e" só continua o número se a próxima palavra também for número.
+        let k = j + 1;
+        while (k < tokens.length && /^\s+$/.test(tokens[k]!)) k++;
+        const nx = k < tokens.length ? core(tokens[k]!) : '';
+        if (!(nx in UNITS)) break;
+      } else break;
+      used++;
+      last = j;
+      j++;
+    }
+    let after = last + 1;
+    while (after < tokens.length && /^\s+$/.test(tokens[after]!)) after++;
+    const next = after < tokens.length ? core(tokens[after]!) : '';
+    if (onlyArticle && !MONEY_WORDS.has(next)) {
+      out.push(tokens[i]!);
+      i++;
+      continue;
+    }
+    // Mantém a pontuação colada ao fim da última palavra ("vinte." → "20.").
+    const trailing = tokens[last]!.match(/[^\p{L}\p{N}]+$/u)?.[0] ?? '';
+    out.push(String(total + current) + trailing);
+    i = last + 1;
+  }
+  return out
+    .join('')
+    .replace(/(\d+)\s*(?:reais|real)\s+e\s+(\d{1,2})\s*centavos?/gi, (_, r: string, c: string) => `${r},${c.padStart(2, '0')} reais`)
+    .replace(/(^|\s)(\d{1,2})\s*centavos?/gi, (_, sp: string, c: string) => `${sp}0,${c.padStart(2, '0')}`);
+}

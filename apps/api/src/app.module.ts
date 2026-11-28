@@ -24,6 +24,7 @@ import { InvitesService } from './workspaces/invites.service';
 import { WorkspacesController } from './workspaces/workspaces.controller';
 import { WorkspacesService } from './workspaces/workspaces.service';
 import { WhatsappController, WhatsappWebhookController } from './whatsapp/whatsapp.controller';
+import { Transcriber } from './whatsapp/transcriber';
 import { WhatsappSender } from './whatsapp/whatsapp.sender';
 import { WhatsappService } from './whatsapp/whatsapp.service';
 
@@ -67,6 +68,7 @@ export class AppModule {
         CardsService,
         TransfersService,
         WhatsappSender,
+        Transcriber,
         WhatsappService,
         { provide: APP_GUARD, useClass: ThrottlerGuard },
         { provide: APP_GUARD, useClass: AuthGuard },

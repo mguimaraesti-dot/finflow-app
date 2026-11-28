@@ -1,13 +1,14 @@
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@finflow/db';
-import { detectCommand, formatBRL, parseEntryMessage, todayIn, type ParsedMessage } from '@finflow/shared';
+import { detectCommand, formatBRL, parseEntryMessage, spokenNumbersToDigits, todayIn, type ParsedMessage } from '@finflow/shared';
 import { AccountsService } from '../accounts/accounts.service';
 import { AuditService } from '../common/audit.service';
 import { PrismaService } from '../common/prisma.service';
 import { APP_CONFIG, type AppConfig } from '../config';
 import { TransactionsService } from '../transactions/transactions.service';
 import { requireWorkspace, requireWriter } from '../workspaces/workspaces.service';
+import { Transcriber } from './transcriber';
 import { WhatsappSender } from './whatsapp.sender';
 
 const CODE_TTL_MINUTES = 15;
@@ -21,7 +22,7 @@ export interface WebhookPayload {
       field?: string;
       value?: {
         metadata?: { phone_number_id?: string };
-        messages?: { id?: string; from?: string; type?: string; text?: { body?: string } }[];
+        messages?: { id?: string; from?: string; type?: string; text?: { body?: string }; audio?: { id?: string; mime_type?: string } }[];
         statuses?: { status?: string; errors?: { code?: number; title?: string }[] }[];
       };
     }[];
@@ -67,6 +68,7 @@ export class WhatsappService {
     private readonly accounts: AccountsService,
     private readonly audit: AuditService,
     private readonly sender: WhatsappSender,
+    private readonly transcriber: Transcriber,
   ) {}
 
   get enabled() {
@@ -184,12 +186,18 @@ export class WhatsappService {
         for (const msg of change.value.messages ?? []) {
           if (!msg.id || !msg.from || !/^\d{8,15}$/.test(msg.from)) continue;
           if (!(await this.firstTime(msg.id))) continue;
-          const body = msg.type === 'text' ? (msg.text?.body ?? '').slice(0, 500) : null;
+          let body = msg.type === 'text' ? (msg.text?.body ?? '').slice(0, 500) : null;
           let result: Result;
           try {
-            result = body
-              ? await this.reply(msg.from, body)
-              : { reply: 'Por enquanto eu só entendo mensagens de texto. Ex.: *Combustível 100*', outcome: 'unsupported' };
+            if (msg.type === 'audio') {
+              const heard = await this.listen(msg.from, msg.audio?.id, msg.audio?.mime_type);
+              body = heard.text ? `🎤 ${heard.text}` : '[áudio]';
+              result = heard.text ? await this.reply(msg.from, heard.text) : { reply: heard.reply!, outcome: heard.outcome! };
+            } else {
+              result = body
+                ? await this.reply(msg.from, body)
+                : { reply: 'Por enquanto eu entendo texto e áudio. Ex.: *Combustível 100*', outcome: 'unsupported' };
+            }
           } catch (e) {
             this.log.error(`falha ao processar mensagem: ${(e as Error).message}`);
             result = { reply: 'Não consegui registrar agora. Tente de novo em instantes.', outcome: 'error' };
@@ -206,6 +214,20 @@ export class WhatsappService {
         }
       }
     }
+  }
+
+  /** Áudio → texto. Só transcreve para números conectados (não gasta cota com desconhecidos). */
+  private async listen(phone: string, mediaId: string | undefined, mime: string | undefined): Promise<{ text?: string; reply?: string; outcome?: Outcome }> {
+    if (!this.transcriber.enabled) return { reply: 'Ainda não entendo áudio. Mande por texto, ex.: *Combustível 100*', outcome: 'unsupported' };
+    const linked = await this.prisma.client.whatsappLink.findUnique({ where: { phone }, select: { id: true } });
+    if (!linked) {
+      return { reply: 'Este número ainda não está conectado ao FinFlow. No FinFlow, abra *WhatsApp* no menu, gere o código e mande aqui: *vincular 123456*.', outcome: 'unlinked' };
+    }
+    const media = mediaId ? await this.sender.downloadMedia(mediaId) : null;
+    if (!media) return { reply: 'Não consegui baixar o áudio. Tente de novo ou mande por texto.', outcome: 'error' };
+    const text = await this.transcriber.transcribe(media.data, mime ?? media.mimeType);
+    if (!text) return { reply: 'Não consegui entender o áudio. Tente de novo ou mande por texto.', outcome: 'error' };
+    return { text: spokenNumbersToDigits(text).slice(0, 500) };
   }
 
   /** A Meta pode reenviar o mesmo evento: cada mensagem é processada uma única vez. */

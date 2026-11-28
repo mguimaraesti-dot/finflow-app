@@ -4,7 +4,7 @@ import { Logo } from '@/components/logo';
 
 export const metadata: Metadata = { title: 'Política de privacidade' };
 
-const UPDATED = '28 de novembro de 2026';
+const UPDATED = '28 de novembro de 2026 (áudios do WhatsApp)';
 
 function Section({ id, title, children }: { id?: string; title: string; children: React.ReactNode }) {
   return (
@@ -41,7 +41,8 @@ export default function Page() {
           <li>Os dados financeiros que você mesmo cadastra: contas, cartões, lançamentos, categorias e espaços compartilhados.</li>
           <li>
             Se você conectar o WhatsApp: o número de telefone conectado e o texto das mensagens que você envia ao FinFlow, com o resultado
-            de cada uma. As mensagens ficam guardadas por até 60 dias.
+            de cada uma. Áudios são transformados em texto e só o texto é guardado; o arquivo de áudio não fica salvo. As mensagens ficam
+            guardadas por até 60 dias.
           </li>
           <li>Registros técnicos de segurança (datas de acesso e alterações), para proteger a sua conta.</li>
         </ul>
@@ -60,7 +61,8 @@ export default function Page() {
         <ul className="list-disc space-y-1 pl-5">
           <li>Vercel, que hospeda o aplicativo;</li>
           <li>Supabase, que guarda o banco de dados e confirma o login com Google;</li>
-          <li>Meta (WhatsApp Business Platform), que entrega as mensagens do WhatsApp, só se você conectar o seu número.</li>
+          <li>Meta (WhatsApp Business Platform), que entrega as mensagens do WhatsApp, só se você conectar o seu número;</li>
+          <li>Groq, que transforma em texto os áudios enviados pelo WhatsApp, sem usar esse conteúdo para treinar modelos.</li>
         </ul>
       </Section>
 

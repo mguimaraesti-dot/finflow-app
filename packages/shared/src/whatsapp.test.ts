@@ -111,3 +111,25 @@ describe('detectCommand', () => {
     expect(detectCommand('Combustível 100')).toEqual({ type: 'entry' });
   });
 });
+
+describe('spokenNumbersToDigits', () => {
+  it('converte valores por extenso', async () => {
+    const { spokenNumbersToDigits: s } = await import('./whatsapp.js');
+    expect(s('gastei cinquenta reais no mercado')).toBe('gastei 50 reais no mercado');
+    expect(s('mercado cento e vinte e cinco reais')).toBe('mercado 125 reais');
+    expect(s('aluguel mil e oitocentos')).toBe('aluguel 1800');
+    expect(s('salário cinco mil reais')).toBe('salário 5000 reais');
+    expect(s('padaria doze reais e cinquenta centavos')).toBe('padaria 12,50 reais');
+    expect(s('um lanche de 30 reais')).toBe('um lanche de 30 reais');
+    expect(s('uma pizza de quarenta e cinco')).toBe('uma pizza de 45');
+    expect(s('um real de bala')).toBe('1 real de bala');
+    expect(s('Combustível 100.')).toBe('Combustível 100.');
+    expect(s('uber vinte.')).toBe('uber 20.');
+  });
+
+  it('fluxo completo: transcrição → lançamento', async () => {
+    const { spokenNumbersToDigits: s } = await import('./whatsapp.js');
+    expect(parse(s('Gastei cinquenta reais no mercado ontem.'))).toMatchObject({ amount: 5000, categoryId: 'c-super', date: '2026-11-27', description: 'Mercado' });
+    expect(parse(s('Paguei a conta de luz, cento e cinquenta e nove reais e noventa centavos.'))).toMatchObject({ amount: 15990, categoryId: 'c-casa' });
+  });
+});

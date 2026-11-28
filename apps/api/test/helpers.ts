@@ -21,6 +21,7 @@ export const testConfig: AppConfig = {
   PASSWORD_AUTH: 'on',
   DB_ROLE_GUARD: 'enforce',
   WHATSAPP_GRAPH_VERSION: 'v25.0',
+  GROQ_STT_MODEL: 'whisper-large-v3-turbo',
 };
 
 /** Conexão de dono do schema: só para limpar o banco e inspecionar, nunca no app. */

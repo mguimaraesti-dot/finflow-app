@@ -24,6 +24,9 @@ const envSchema = z.object({
   WHATSAPP_DISPLAY_NUMBER: z.string().optional(),
   /** ID da conta do WhatsApp Business (WABA) na Meta; usado para inscrever o app nos webhooks. */
   WHATSAPP_BUSINESS_ACCOUNT_ID: z.string().regex(/^\d+$/).optional(),
+  /** Transcrição de áudio (Groq, modelo Whisper). Sem a chave, áudios recebem uma resposta pedindo texto. */
+  GROQ_API_KEY: z.string().min(20).optional(),
+  GROQ_STT_MODEL: z.string().default('whisper-large-v3-turbo'),
   WHATSAPP_GRAPH_VERSION: z.string().regex(/^v\d+\.\d+$/).default('v25.0'),
 });
 

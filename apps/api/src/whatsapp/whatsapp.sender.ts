@@ -61,4 +61,39 @@ export class WhatsappSender {
       return { ok: false, error: (e as Error).name };
     }
   }
+
+  /** Baixa uma mídia recebida (áudio): a Meta devolve uma URL temporária que também exige o token. */
+  async downloadMedia(mediaId: string, maxBytes = 8_000_000): Promise<{ data: Buffer; mimeType: string } | null> {
+    const { WHATSAPP_ACCESS_TOKEN: token, WHATSAPP_GRAPH_VERSION: version } = this.config;
+    if (!token || !/^\d+$/.test(mediaId)) return null;
+    try {
+      const meta = await fetch(`https://graph.facebook.com/${version}/${mediaId}`, {
+        headers: { authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!meta.ok) {
+        this.log.error(`mídia: consulta falhou HTTP ${meta.status}`);
+        return null;
+      }
+      const info = (await meta.json()) as { url?: string; mime_type?: string; file_size?: number };
+      if (!info.url || (info.file_size ?? 0) > maxBytes) return null;
+      // A URL vem da própria Meta; só segue se for de um domínio dela.
+      const host = new URL(info.url).hostname;
+      if (!/(^|\.)(fbcdn\.net|facebook\.com|whatsapp\.net)$/.test(host)) {
+        this.log.error(`mídia: host inesperado ${host}`);
+        return null;
+      }
+      const res = await fetch(info.url, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15000) });
+      if (!res.ok) {
+        this.log.error(`mídia: download falhou HTTP ${res.status}`);
+        return null;
+      }
+      const data = Buffer.from(await res.arrayBuffer());
+      if (data.length > maxBytes) return null;
+      return { data, mimeType: info.mime_type ?? 'audio/ogg' };
+    } catch (e) {
+      this.log.error(`mídia: ${(e as Error).name}`);
+      return null;
+    }
+  }
 }
