@@ -35,14 +35,14 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {canWrite ? (
         <>
           <PurchaseForm workspaceId={ctx.active.id} purchase={purchase} categories={categories} back={back} />
-          <section className="flex flex-col gap-2 rounded-[12px] bg-surface p-4">
+          <section id="excluir" className="flex scroll-mt-4 flex-col gap-2 rounded-[18px] bg-surface p-4 target:ring-2 target:ring-expense">
             <h2 className="text-[15px] font-semibold">Excluir</h2>
             <form action={deletePurchaseAction}>
               <input type="hidden" name="workspaceId" value={ctx.active.id} />
               <input type="hidden" name="id" value={purchase.id} />
               <input type="hidden" name="cardId" value={purchase.card.id} />
               <input type="hidden" name="back" value={back} />
-              <button className="h-11 rounded-[12px] border border-border px-4 text-[15px] font-semibold text-expense">
+              <button className="h-11 rounded-full border border-border px-4 text-[15px] font-semibold text-expense">
                 {purchase.installments > 1 ? `Excluir compra e as ${purchase.installments} parcelas` : 'Excluir compra'}
               </button>
             </form>
@@ -50,7 +50,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           </section>
         </>
       ) : (
-        <section className="rounded-[12px] bg-surface p-4 text-[15px]">
+        <section className="rounded-[18px] bg-surface p-4 text-[15px]">
           <p>{purchase.description}</p>
           <p className="num font-semibold">{formatBRL(purchase.amount)}</p>
           <p className="text-[13px] text-ink-2">

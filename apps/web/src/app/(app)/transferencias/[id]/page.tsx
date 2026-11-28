@@ -32,19 +32,19 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {canWrite ? (
         <>
           <TransferForm workspaceId={ctx.active.id} transfer={transfer} accounts={accounts} cancelHref={`/lancamentos?mes=${month}`} />
-          <section className="flex flex-col gap-2 rounded-[12px] bg-surface p-4">
+          <section id="excluir" className="flex scroll-mt-4 flex-col gap-2 rounded-[18px] bg-surface p-4 target:ring-2 target:ring-expense">
             <h2 className="text-[15px] font-semibold">Excluir</h2>
             <form action={deleteTransferAction}>
               <input type="hidden" name="workspaceId" value={ctx.active.id} />
               <input type="hidden" name="id" value={transfer.id} />
               <input type="hidden" name="month" value={month} />
-              <button className="h-11 rounded-[12px] border border-border px-4 text-[15px] font-semibold text-expense">Excluir transferência</button>
+              <button className="h-11 rounded-full border border-border px-4 text-[15px] font-semibold text-expense">Excluir transferência</button>
             </form>
             <p className="text-[13px] text-ink-2">Some das duas contas. Você pode desfazer logo depois.</p>
           </section>
         </>
       ) : (
-        <p className="rounded-[12px] bg-surface p-4 text-[15px]">
+        <p className="rounded-[18px] bg-surface p-4 text-[15px]">
           {transfer.from.name} → {transfer.to.name}: <span className="num font-semibold">{formatBRL(transfer.amount)}</span>. Acesso só de leitura.
         </p>
       )}

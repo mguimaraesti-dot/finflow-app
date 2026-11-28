@@ -7,14 +7,14 @@ export function SubmitButton({ children, variant = 'primary', className = '' }: 
   const { pending } = useFormStatus();
   const styles =
     variant === 'primary'
-      ? 'bg-brand text-on-brand hover:bg-brand-strong'
+      ? 'bg-brand text-on-brand hover:brightness-110'
       : 'bg-surface text-brand border border-border hover:bg-brand-tint';
   return (
     <button
       type="submit"
       disabled={pending}
       aria-busy={pending}
-      className={`h-12 rounded-[12px] px-4 text-[15px] font-semibold transition-colors disabled:opacity-60 ${styles} ${className}`}
+      className={`h-12 rounded-full px-6 text-[14px] font-semibold uppercase tracking-[0.4px] transition disabled:opacity-60 ${styles} ${className}`}
     >
       {pending ? 'Aguarde…' : children}
     </button>
@@ -73,7 +73,7 @@ export function Field({
 export function FormMessage({ state }: { state: FormState }) {
   if (!state?.message) return null;
   return (
-    <p role="status" className={`rounded-[12px] px-4 py-3 text-[13px] ${state.ok ? 'bg-income-tint text-income' : 'bg-expense-tint text-expense'}`}>
+    <p role="status" className={`rounded-[18px] px-4 py-3 text-[13px] ${state.ok ? 'bg-income-tint text-income' : 'bg-expense-tint text-expense'}`}>
       {state.message}
     </p>
   );

@@ -101,6 +101,11 @@ Email do Supabase foi desligado: o FinFlow não usa o cadastro do Supabase. Para
 3. Supabase → Authentication → URL Configuration: Site URL = endereço da Web; em Redirect URLs,
    `https://finflow-app-vh9p.vercel.app/auth/callback` e `http://localhost:3000/auth/callback`.
 
+**Visual (28/11/2026):** identidade inspirada no levantamento do Mobills enviado pelo dono (paleta
+Material, roxo `#7C4DFF`, Maven Pro + Noto Sans, cantos de 25px, trilho lateral de ícones). Tokens em
+`apps/web/src/app/globals.css`; escuro é o padrão, com claro e automático pelo botão de tema (cookie
+`ff_theme`). Nome e logo são do FinFlow. Se o app for aberto ao público, rever a semelhança visual.
+
 ## 6. Pendências e dívidas conhecidas
 
 - Editar um lançamento de série altera só aquele mês.

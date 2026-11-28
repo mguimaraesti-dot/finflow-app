@@ -96,7 +96,7 @@ export function TransactionForm({
 
   if (accounts.length === 0) {
     return (
-      <p className="rounded-[20px] bg-surface p-6 text-[15px]">
+      <p className="rounded-[25px] bg-surface p-6 text-[15px]">
         Antes de lançar, cadastre uma conta no <Link href="/inicio" className="font-semibold text-brand">Início</Link>.
       </p>
     );
@@ -106,7 +106,7 @@ export function TransactionForm({
   const isTransfer = kind === 'transfer';
 
   return (
-    <form action={action} className="flex flex-col gap-3 rounded-[20px] bg-surface p-4 md:p-6">
+    <form action={action} className="flex flex-col gap-3 rounded-[25px] bg-surface p-4 md:p-6">
       <input type="hidden" name="workspaceId" value={workspaceId} />
       <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
       {existing ? <input type="hidden" name="id" value={existing.id} /> : null}
@@ -294,9 +294,9 @@ export function TransactionForm({
       </details>
 
       <div className="flex flex-col-reverse gap-2 md:flex-row md:justify-end">
-        <Link href={cancelHref} className="grid h-12 place-items-center rounded-[12px] px-4 text-[15px] font-semibold text-brand">Cancelar</Link>
+        <Link href={cancelHref} className="grid h-12 place-items-center rounded-full px-4 text-[15px] font-semibold text-brand">Cancelar</Link>
         {!editing ? (
-          <button name="again" value="1" className="h-12 rounded-[12px] border border-border px-4 text-[15px] font-semibold text-brand">Salvar e criar novo</button>
+          <button name="again" value="1" className="h-12 rounded-full border border-border px-4 text-[15px] font-semibold text-brand">Salvar e criar novo</button>
         ) : null}
         <SubmitButton>{editing ? 'Salvar alterações' : 'Salvar'}</SubmitButton>
       </div>

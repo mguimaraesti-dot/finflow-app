@@ -27,7 +27,7 @@ export default async function Page() {
       </div>
 
       {ctx.workspaces.map((w) => (
-        <section key={w.id} className="flex flex-col gap-3 rounded-[20px] bg-surface p-4">
+        <section key={w.id} className="flex flex-col gap-3 rounded-[25px] bg-surface p-4">
           <div className="flex items-center justify-between">
             <h2 className="text-[16px] font-semibold">{w.name}</h2>
             <span className="rounded-full bg-surface-2 px-2.5 py-1 text-[12px] font-semibold text-ink-2">{w.type === 'personal' ? 'Só você' : 'Compartilhado'}</span>
@@ -44,7 +44,7 @@ export default async function Page() {
           {w.type === 'shared' && w.role === 'owner' ? (
             <>
               {(invitesByWs[w.id] ?? []).map((inv) => (
-                <form key={inv.id} action={revokeInviteAction} className="flex items-center justify-between gap-2 rounded-[12px] bg-warning-tint px-3 py-2 text-[13px] text-warning">
+                <form key={inv.id} action={revokeInviteAction} className="flex items-center justify-between gap-2 rounded-[18px] bg-warning-tint px-3 py-2 text-[13px] text-warning">
                   <span className="truncate">Convite pendente para {inv.email}</span>
                   <input type="hidden" name="workspaceId" value={w.id} />
                   <input type="hidden" name="inviteId" value={inv.id} />

@@ -31,7 +31,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   return (
     <main className="mx-auto flex min-h-dvh max-w-[420px] flex-col justify-center gap-4 px-4">
       <p className="text-[28px] font-semibold">FinFlow</p>
-      <section className="flex flex-col gap-3 rounded-[20px] bg-surface p-6">
+      <section className="flex flex-col gap-3 rounded-[25px] bg-surface p-6">
         {problem || !preview ? (
           <p className="text-[15px]">{problem}</p>
         ) : preview.status !== 'pending' ? (

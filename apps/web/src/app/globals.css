@@ -1,49 +1,81 @@
 @import 'tailwindcss';
 
-/* Tokens do FinFlow — Design System (tokens.json). Mesmos nomes nos dois temas. */
+/* Tokens do FinFlow. Visual inspirado no levantamento do Mobills (paleta Material, Maven Pro + Noto Sans,
+   cantos de 25px). Escuro é o padrão; claro e automático (segue o aparelho) por escolha da pessoa. */
 :root {
-  --bg: #f7f8f7;
-  --surface: #ffffff;
-  --surface-2: #eef1f0;
-  --border: #e1e5e3;
-  --ink: #1a1f1e;
-  --ink-2: #5c6664;
-  --ink-3: #7a8482;
-  --brand: #0f6e6e;
-  --brand-strong: #0a4a4a;
-  --brand-tint: #e6f2f1;
+  --bg: #1c1c1e;
+  --surface: #2c2c2e;
+  --surface-2: #3a3a3c;
+  --border: rgba(255, 255, 255, 0.08);
+  --ink: #ffffff;
+  --ink-2: rgba(255, 255, 255, 0.7);
+  --ink-3: rgba(255, 255, 255, 0.45);
+  --brand: #7c4dff;
+  --brand-strong: #b9a3ff;
+  --brand-tint: rgba(124, 77, 255, 0.2);
   --on-brand: #ffffff;
-  --income: #1a7f45;
-  --income-tint: #e5f4ea;
-  --expense: #c2412d;
-  --expense-tint: #fbe9e6;
-  --warning: #946112;
-  --warning-tint: #fbf1df;
-  --info: #2b6cb0;
+  --income: #66bb6a;
+  --income-tint: rgba(102, 187, 106, 0.16);
+  --expense: #ef5350;
+  --expense-tint: rgba(239, 83, 80, 0.16);
+  --warning: #ff9800;
+  --warning-tint: rgba(255, 152, 0, 0.16);
+  --info: #448aff;
+  --balance: #42a5f5;
+  --credit: #26a69a;
+  --track: #f1f1f1;
+  color-scheme: dark;
+}
+
+:root[data-theme='light'] {
+  --bg: #f4f4f6;
+  --surface: #ffffff;
+  --surface-2: #ececf0;
+  --border: #e2e2e8;
+  --ink: #1c1c1e;
+  --ink-2: #5e5e66;
+  --ink-3: #8e8e96;
+  --brand: #6a3de8;
+  --brand-strong: #4a22c4;
+  --brand-tint: #eee8ff;
+  --on-brand: #ffffff;
+  --income: #2e7d32;
+  --income-tint: #e8f5e9;
+  --expense: #d32f2f;
+  --expense-tint: #fdecec;
+  --warning: #b26a00;
+  --warning-tint: #fff3e0;
+  --info: #1e66f5;
+  --balance: #1e88e5;
+  --credit: #00897b;
+  --track: #e6e6ea;
   color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0e1413;
-    --surface: #161e1d;
-    --surface-2: #1f2928;
-    --border: #2a3534;
-    --ink: #e8eeec;
-    --ink-2: #9aa6a3;
-    --ink-3: #6f7b78;
-    --brand: #4fb3ae;
-    --brand-strong: #7cccc7;
-    --brand-tint: #12302e;
-    --on-brand: #062221;
-    --income: #5cc98a;
-    --income-tint: #14291c;
-    --expense: #f07a66;
-    --expense-tint: #331a16;
-    --warning: #e0a64a;
-    --warning-tint: #2e2412;
-    --info: #7aaee8;
-    color-scheme: dark;
+@media (prefers-color-scheme: light) {
+  :root[data-theme='system'] {
+    --bg: #f4f4f6;
+    --surface: #ffffff;
+    --surface-2: #ececf0;
+    --border: #e2e2e8;
+    --ink: #1c1c1e;
+    --ink-2: #5e5e66;
+    --ink-3: #8e8e96;
+    --brand: #6a3de8;
+    --brand-strong: #4a22c4;
+    --brand-tint: #eee8ff;
+    --on-brand: #ffffff;
+    --income: #2e7d32;
+    --income-tint: #e8f5e9;
+    --expense: #d32f2f;
+    --expense-tint: #fdecec;
+    --warning: #b26a00;
+    --warning-tint: #fff3e0;
+    --info: #1e66f5;
+    --balance: #1e88e5;
+    --credit: #00897b;
+    --track: #e6e6ea;
+    color-scheme: light;
   }
 }
 
@@ -66,10 +98,14 @@
   --color-warning: var(--warning);
   --color-warning-tint: var(--warning-tint);
   --color-info: var(--info);
-  --font-sans: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --color-balance: var(--balance);
+  --color-credit: var(--credit);
+  --color-track: var(--track);
+  --font-sans: 'Noto Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-heading: 'Maven Pro', system-ui, sans-serif;
   --radius-sm: 8px;
   --radius-md: 12px;
-  --radius-lg: 20px;
+  --radius-lg: 25px;
 }
 
 body {
@@ -77,6 +113,20 @@ body {
   color: var(--ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+}
+
+/* Títulos e valores em Maven Pro, como no levantamento. */
+h1,
+h2,
+h3,
+.num {
+  font-family: var(--font-heading);
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 500;
 }
 
 .num {

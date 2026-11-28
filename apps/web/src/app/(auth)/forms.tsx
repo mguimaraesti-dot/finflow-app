@@ -15,7 +15,7 @@ function GoogleButton({ next, label }: { next?: string; label: string }) {
   return (
     <form action={googleSignInAction}>
       <input type="hidden" name="next" value={next ?? ""} />
-      <button className="flex h-12 w-full items-center justify-center gap-2.5 rounded-[12px] border border-border bg-surface text-[15px] font-semibold text-ink hover:bg-surface-2">
+      <button className="flex h-12 w-full items-center justify-center gap-2.5 rounded-[18px] border border-border bg-surface text-[15px] font-semibold text-ink hover:bg-surface-2">
         <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden>
           <path
             fill="#FFC107"
@@ -71,18 +71,18 @@ export function LoginForm({
 }) {
   const [state, action] = useActionState(loginAction, null);
   return (
-    <div className="flex flex-col gap-4 rounded-[20px] bg-surface p-6">
+    <div className="flex flex-col gap-4 rounded-[25px] bg-surface p-6">
       <h1 className="text-[20px] font-semibold">Entrar</h1>
       {error && GOOGLE_ERRORS[error] ? (
         <p
           role="alert"
-          className="rounded-[12px] bg-expense-tint px-4 py-3 text-[13px] text-expense"
+          className="rounded-[18px] bg-expense-tint px-4 py-3 text-[13px] text-expense"
         >
           {GOOGLE_ERRORS[error]}
         </p>
       ) : null}
       {notice ? (
-        <p className="rounded-[12px] bg-income-tint px-4 py-3 text-[13px] text-income">
+        <p className="rounded-[18px] bg-income-tint px-4 py-3 text-[13px] text-income">
           {notice}
         </p>
       ) : null}
@@ -146,7 +146,7 @@ export function RegisterForm({
 }) {
   const [state, action] = useActionState(registerAction, null);
   return (
-    <div className="flex flex-col gap-4 rounded-[20px] bg-surface p-6">
+    <div className="flex flex-col gap-4 rounded-[25px] bg-surface p-6">
       <h1 className="text-[20px] font-semibold">Criar conta</h1>
       <p className="text-[13px] text-ink-2">
         Você começa com um espaço Pessoal, só seu. Depois pode criar um espaço
@@ -214,7 +214,7 @@ export function ForgotForm({ google }: { google?: boolean }) {
   return (
     <form
       action={action}
-      className="flex flex-col gap-4 rounded-[20px] bg-surface p-6"
+      className="flex flex-col gap-4 rounded-[25px] bg-surface p-6"
     >
       <h1 className="text-[20px] font-semibold">Esqueci a senha</h1>
       <FormMessage state={state} />
@@ -251,7 +251,7 @@ export function ResetForm({ token }: { token: string }) {
   return (
     <form
       action={action}
-      className="flex flex-col gap-4 rounded-[20px] bg-surface p-6"
+      className="flex flex-col gap-4 rounded-[25px] bg-surface p-6"
     >
       <h1 className="text-[20px] font-semibold">Nova senha</h1>
       <FormMessage state={state} />

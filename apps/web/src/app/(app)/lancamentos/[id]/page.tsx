@@ -48,17 +48,17 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             cancelHref={`/lancamentos?mes=${month}`}
           />
 
-          <form action={togglePaidAction} className="flex items-center justify-between rounded-[12px] bg-surface p-4">
+          <form action={togglePaidAction} className="flex items-center justify-between rounded-[18px] bg-surface p-4">
             <span className="text-[15px]">{tx.status === 'paid' ? `Está ${paidWord}` : `Ainda não foi ${paidWord}`}</span>
             <input type="hidden" name="workspaceId" value={ctx.active.id} />
             <input type="hidden" name="id" value={tx.id} />
             <input type="hidden" name="paid" value={tx.status === 'paid' ? '0' : '1'} />
-            <button className="h-11 rounded-[12px] border border-border px-4 text-[15px] font-semibold text-brand">
+            <button className="h-11 rounded-full border border-border px-4 text-[15px] font-semibold text-brand">
               {tx.status === 'paid' ? 'Marcar como pendente' : `Marcar como ${paidWord}`}
             </button>
           </form>
 
-          <section className="flex flex-col gap-2 rounded-[12px] bg-surface p-4">
+          <section id="excluir" className="flex scroll-mt-4 flex-col gap-2 rounded-[18px] bg-surface p-4 target:ring-2 target:ring-expense">
             <h2 className="text-[15px] font-semibold">Excluir</h2>
             <div className="flex flex-wrap gap-2">
               <form action={deleteTransactionAction}>
@@ -66,7 +66,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                 <input type="hidden" name="id" value={tx.id} />
                 <input type="hidden" name="month" value={month} />
                 <input type="hidden" name="scope" value="this" />
-                <button className="h-11 rounded-[12px] border border-border px-4 text-[15px] font-semibold text-expense">
+                <button className="h-11 rounded-full border border-border px-4 text-[15px] font-semibold text-expense">
                   {tx.series ? 'Só este mês' : 'Excluir lançamento'}
                 </button>
               </form>
@@ -76,7 +76,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                   <input type="hidden" name="id" value={tx.id} />
                   <input type="hidden" name="month" value={month} />
                   <input type="hidden" name="scope" value="future" />
-                  <button className="h-11 rounded-[12px] border border-border px-4 text-[15px] font-semibold text-expense">Este e os próximos</button>
+                  <button className="h-11 rounded-full border border-border px-4 text-[15px] font-semibold text-expense">Este e os próximos</button>
                 </form>
               ) : null}
             </div>
@@ -84,7 +84,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           </section>
         </>
       ) : (
-        <p className="rounded-[12px] bg-surface p-4 text-[15px]">Você tem acesso só de leitura neste espaço.</p>
+        <p className="rounded-[18px] bg-surface p-4 text-[15px]">Você tem acesso só de leitura neste espaço.</p>
       )}
     </AppShell>
   );

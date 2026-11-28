@@ -26,7 +26,7 @@ export function PurchaseForm({
   const f = state?.fields ?? {};
   const cats = categories.filter((c) => c.kind === purchase.kind);
   return (
-    <form action={action} className="flex flex-col gap-4 rounded-[20px] bg-surface p-4 md:p-6">
+    <form action={action} className="flex flex-col gap-4 rounded-[25px] bg-surface p-4 md:p-6">
       <input type="hidden" name="workspaceId" value={workspaceId} />
       <input type="hidden" name="id" value={purchase.id} />
       <input type="hidden" name="cardId" value={purchase.card.id} />
@@ -67,7 +67,7 @@ export function PurchaseForm({
       </div>
       <p className="text-[13px] text-ink-2">As alterações valem para todas as parcelas. Mudar valor, data ou parcelas recalcula em quais faturas elas caem.</p>
       <div className="flex flex-col-reverse gap-2 md:flex-row md:justify-end">
-        <Link href={`/cartoes/${purchase.card.id}?mes=${back}`} className="grid h-12 place-items-center rounded-[12px] px-4 text-[15px] font-semibold text-brand">Cancelar</Link>
+        <Link href={`/cartoes/${purchase.card.id}?mes=${back}`} className="grid h-12 place-items-center rounded-full px-4 text-[15px] font-semibold text-brand">Cancelar</Link>
         <SubmitButton>Salvar alterações</SubmitButton>
       </div>
     </form>

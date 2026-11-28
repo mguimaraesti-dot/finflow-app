@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { CreditCard } from 'lucide-react';
 import { addDays, formatBRL } from '@finflow/shared';
 import { togglePaidAction } from '@/app/transaction-actions';
 import { AppShell } from '@/components/app-shell';
+import { CategoryIcon } from '@/components/category-icon';
 import { shortDate } from '@/components/invoice-status';
 import { api } from '@/lib/api';
 import { getContext } from '@/lib/session';
@@ -23,6 +23,7 @@ interface Entry {
   /** Lançamento que pode ser quitado direto da lista; fatura abre a tela do cartão. */
   payId: string | null;
   isCard: boolean;
+  category: { icon: string | null; name: string } | null;
 }
 
 function groupOf(date: string, today: string) {
@@ -54,6 +55,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
         href: `/lancamentos/${i.id}`,
         payId: i.id,
         isCard: false,
+        category: i.category,
       })),
     ...(receivable
       ? []
@@ -66,6 +68,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
           href: `/cartoes/${v.cardId}?mes=${v.month}`,
           payId: null,
           isCard: true,
+          category: null,
         }))),
   ].sort((a, b) => a.date.localeCompare(b.date));
 
@@ -103,14 +106,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
       </div>
 
       <section className="grid grid-cols-3 gap-2">
-        <div className="rounded-[12px] bg-surface p-3 text-[13px] text-ink-2">
+        <div className="rounded-[18px] bg-surface p-3 text-[13px] text-ink-2">
           {receivable ? 'Atrasadas' : 'Vencidas'}
           <p className={`num text-[15px] font-semibold md:text-[17px] ${overdue > 0 ? 'text-expense' : 'text-ink'}`}>{formatBRL(overdue)}</p>
         </div>
-        <div className="rounded-[12px] bg-surface p-3 text-[13px] text-ink-2">
+        <div className="rounded-[18px] bg-surface p-3 text-[13px] text-ink-2">
           Próximos 7 dias<p className={`num text-[15px] font-semibold md:text-[17px] ${tone}`}>{formatBRL(week)}</p>
         </div>
-        <div className="rounded-[12px] bg-surface p-3 text-[13px] text-ink-2">
+        <div className="rounded-[18px] bg-surface p-3 text-[13px] text-ink-2">
           Total em {days} dias<p className="num text-[15px] font-semibold md:text-[17px]">{formatBRL(sum(entries))}</p>
         </div>
       </section>
@@ -129,7 +132,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
       </div>
 
       {entries.length === 0 ? (
-        <p className="rounded-[12px] bg-surface p-6 text-center text-[15px] text-ink-2">
+        <p className="rounded-[18px] bg-surface p-6 text-center text-[15px] text-ink-2">
           {receivable ? 'Nada a receber' : 'Nada a pagar'} nos próximos {days} dias.
         </p>
       ) : (
@@ -142,16 +145,16 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
                 {g === 'Vencidas' && receivable ? 'Atrasadas' : g}
                 <span className="num normal-case tracking-normal">{formatBRL(sum(list))}</span>
               </h2>
-              <ul className="overflow-hidden rounded-[12px] bg-surface">
+              <ul className="overflow-hidden rounded-[18px] bg-surface">
                 {list.map((e) => (
                   <li key={e.key} className="flex items-center gap-3 border-t border-border px-4 py-3 first:border-t-0">
                     <Link href={e.href} className="flex min-w-0 flex-1 items-center gap-3">
+                      <CategoryIcon category={e.category} special={e.isCard ? 'invoice' : undefined} />
                       <span className="w-12 shrink-0 text-center">
                         <span className={`num block text-[15px] font-semibold ${e.date < today ? 'text-expense' : ''}`}>{shortDate(e.date)}</span>
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-1.5 truncate text-[15px]">
-                          {e.isCard ? <CreditCard size={16} strokeWidth={1.5} aria-hidden /> : null}
                           {e.title}
                         </span>
                         <span className="block truncate text-[13px] text-ink-2">{e.subtitle}</span>

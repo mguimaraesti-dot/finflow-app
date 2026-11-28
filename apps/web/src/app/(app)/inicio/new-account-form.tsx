@@ -8,7 +8,7 @@ import { Field, FormMessage, SubmitButton } from '@/components/ui';
 export function NewAccountForm({ workspaceId }: { workspaceId: string }) {
   const [state, action] = useActionState(createAccountAction, null);
   return (
-    <details className="rounded-[12px] bg-surface p-4">
+    <details className="rounded-[18px] bg-surface p-4">
       <summary className="cursor-pointer text-[15px] font-semibold text-brand">Nova conta</summary>
       <form action={action} className="mt-4 flex flex-col gap-3">
         <FormMessage state={state} />

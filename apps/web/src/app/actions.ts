@@ -155,3 +155,14 @@ export async function createAccountAction(_: FormState, form: FormData): Promise
   revalidatePath('/inicio');
   return { ok: true, message: 'Conta criada.' };
 }
+
+/** Tema escolhido pela pessoa: escuro (padrão), claro ou seguir o aparelho. Guardado só no navegador. */
+export async function setThemeAction(form: FormData) {
+  const theme = form.get('theme')?.toString();
+  const jar = await cookies();
+  if (theme === 'light' || theme === 'system') {
+    jar.set('ff_theme', theme, { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 365 * 86400, secure: process.env.NODE_ENV === 'production' });
+  } else {
+    jar.delete('ff_theme');
+  }
+}

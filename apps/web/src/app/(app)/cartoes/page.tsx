@@ -27,7 +27,7 @@ export default async function Page() {
       <h1 className="text-[20px] font-semibold">Cartões</h1>
 
       {cards.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-[20px] bg-surface p-6 text-center">
+        <div className="flex flex-col items-center gap-2 rounded-[25px] bg-surface p-6 text-center">
           <CreditCard size={32} strokeWidth={1.5} className="text-ink-3" aria-hidden />
           <p className="text-[15px]">Nenhum cartão ainda.</p>
           <p className="text-[13px] text-ink-2">Cadastre um cartão para lançar compras, acompanhar a fatura e o limite.</p>
@@ -39,7 +39,7 @@ export default async function Page() {
             const inv = c.currentInvoice;
             return (
               <li key={c.id}>
-                <Link href={`/cartoes/${c.id}`} className="flex flex-col gap-3 rounded-[20px] bg-surface p-4 hover:bg-surface-2/40">
+                <Link href={`/cartoes/${c.id}`} className="flex flex-col gap-3 rounded-[25px] bg-surface p-4 hover:bg-surface-2/40">
                   <div className="flex items-center justify-between gap-3">
                     <span className="flex items-center gap-2 text-[16px] font-semibold">
                       <CreditCard size={20} strokeWidth={1.5} aria-hidden /> {c.name}
@@ -56,7 +56,7 @@ export default async function Page() {
                     </p>
                   ))}
                   <div className="flex flex-col gap-1">
-                    <div className="h-2 overflow-hidden rounded-full bg-surface-2" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={usedPct} aria-label="Limite usado">
+                    <div className="h-3 overflow-hidden rounded-full bg-track" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={usedPct} aria-label="Limite usado">
                       <div className={`h-full rounded-full ${usedPct >= 90 ? 'bg-expense' : 'bg-brand'}`} style={{ width: `${usedPct}%` }} />
                     </div>
                     <p className="flex justify-between text-[13px] text-ink-2">
@@ -74,7 +74,7 @@ export default async function Page() {
       )}
 
       {canWrite ? (
-        <details className="rounded-[12px] bg-surface p-4" open={cards.length === 0}>
+        <details className="rounded-[18px] bg-surface p-4" open={cards.length === 0}>
           <summary className="cursor-pointer text-[15px] font-semibold text-brand">Novo cartão</summary>
           <div className="mt-4">
             <CardForm workspaceId={ctx.active.id} accounts={accounts} />

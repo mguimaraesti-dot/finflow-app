@@ -6,6 +6,7 @@ import { formatBRL, isValidMonth, todayIn } from '@finflow/shared';
 import { archiveCardAction, removePaymentAction, restorePurchaseAction } from '@/app/card-actions';
 import { AppShell } from '@/components/app-shell';
 import { CardForm } from '@/components/card-form';
+import { CategoryIcon } from '@/components/category-icon';
 import { InvoiceStatusChip, shortDate } from '@/components/invoice-status';
 import { api, ApiError } from '@/lib/api';
 import { monthLabel } from '@/lib/format';
@@ -40,15 +41,15 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-[20px] font-semibold">{card.name}</h1>
         {canWrite ? (
-          <Link href={`/lancamentos/novo?cartao=${card.id}`} className="flex h-10 items-center gap-1.5 rounded-[12px] border border-border bg-surface px-3 text-[13px] font-semibold text-brand">
+          <Link href={`/lancamentos/novo?cartao=${card.id}`} className="flex h-10 items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-[13px] font-semibold text-brand">
             <Plus size={16} aria-hidden /> Nova compra
           </Link>
         ) : null}
       </div>
-      {card.archived ? <p className="rounded-[12px] bg-surface-2 p-3 text-[13px] text-ink-2">Cartão arquivado: só consulta.</p> : null}
+      {card.archived ? <p className="rounded-[18px] bg-surface-2 p-3 text-[13px] text-ink-2">Cartão arquivado: só consulta.</p> : null}
 
       {sp.desfazer ? (
-        <form action={restorePurchaseAction} className="flex items-center justify-between gap-3 rounded-[12px] bg-ink px-4 py-3 text-[15px] text-surface">
+        <form action={restorePurchaseAction} className="flex items-center justify-between gap-3 rounded-[18px] bg-ink px-4 py-3 text-[15px] text-surface">
           <span>Compra excluída.</span>
           {hidden({ ids: sp.desfazer })}
           <button className="font-semibold text-brand-tint underline">Desfazer</button>
@@ -65,7 +66,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         </Link>
       </nav>
 
-      <section className="flex flex-col gap-3 rounded-[20px] bg-surface p-4">
+      <section className="flex flex-col gap-3 rounded-[25px] bg-surface p-4">
         <div className="flex items-center justify-between">
           <InvoiceStatusChip status={invoice.status} />
           <span className="text-[13px] text-ink-2">
@@ -86,7 +87,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       </section>
 
       {canWrite && invoice.remaining > 0 && accounts.length > 0 ? (
-        <details className="rounded-[12px] bg-surface p-4" open={invoice.status === 'closed' || invoice.status === 'overdue'}>
+        <details className="rounded-[18px] bg-surface p-4" open={invoice.status === 'closed' || invoice.status === 'overdue'}>
           <summary className="cursor-pointer text-[15px] font-semibold text-brand">Pagar fatura</summary>
           <div className="mt-4">
             <PayInvoiceForm
@@ -105,7 +106,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {data.payments.length > 0 ? (
         <section className="flex flex-col gap-2">
           <h2 className="text-[16px] font-semibold">Pagamentos</h2>
-          <ul className="overflow-hidden rounded-[12px] bg-surface">
+          <ul className="overflow-hidden rounded-[18px] bg-surface">
             {data.payments.map((p) => (
               <li key={p.id} className="flex items-center justify-between gap-3 border-t border-border px-4 py-3 first:border-t-0">
                 <span className="text-[15px]">
@@ -132,12 +133,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <section className="flex flex-col gap-2">
         <h2 className="text-[16px] font-semibold">Compras</h2>
         {data.items.length === 0 ? (
-          <p className="rounded-[12px] bg-surface p-4 text-[15px] text-ink-2">Nenhuma compra nesta fatura.</p>
+          <p className="rounded-[18px] bg-surface p-4 text-[15px] text-ink-2">Nenhuma compra nesta fatura.</p>
         ) : (
-          <ul className="overflow-hidden rounded-[12px] bg-surface">
+          <ul className="overflow-hidden rounded-[18px] bg-surface">
             {data.items.map((t) => (
               <li key={t.id} className="border-t border-border first:border-t-0">
                 <Link href={`/cartoes/compras/${t.id}?fatura=${invoice.month}`} className="flex items-center gap-3 px-4 py-3">
+                  <CategoryIcon category={t.category} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[15px]">
                       {t.description}
@@ -157,14 +159,14 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       </section>
 
       {canWrite ? (
-        <details className="rounded-[12px] bg-surface p-4">
+        <details className="rounded-[18px] bg-surface p-4">
           <summary className="cursor-pointer text-[15px] font-semibold text-brand">Configurar cartão</summary>
           <div className="mt-4 flex flex-col gap-4">
             <CardForm workspaceId={ctx.active.id} accounts={accounts} existing={card} />
             <form action={archiveCardAction} className="border-t border-border pt-4">
               <input type="hidden" name="workspaceId" value={ctx.active.id} />
               <input type="hidden" name="id" value={card.id} />
-              <button className="h-11 rounded-[12px] border border-border px-4 text-[15px] font-semibold text-expense">Arquivar cartão</button>
+              <button className="h-11 rounded-full border border-border px-4 text-[15px] font-semibold text-expense">Arquivar cartão</button>
               <p className="mt-1 text-[13px] text-ink-2">Some da lista e não recebe novas compras. O histórico continua nos lançamentos.</p>
             </form>
           </div>
