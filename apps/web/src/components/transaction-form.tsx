@@ -52,6 +52,7 @@ export function TransactionForm({
   cards = [],
   defaultCardId,
   defaultKind,
+  defaultAccountId,
 }: {
   workspaceId: string;
   accounts: AccountSummary[];
@@ -62,6 +63,7 @@ export function TransactionForm({
   cards?: CardSummary[];
   defaultCardId?: string;
   defaultKind?: Kind;
+  defaultAccountId?: string;
 }) {
   const editing = Boolean(existing);
   const [state, action] = useActionState(editing ? updateTransactionAction : createTransactionAction, null);
@@ -238,7 +240,7 @@ export function TransactionForm({
           </>
         ) : (
           <Row icon={Landmark} label="Conta">
-            <select name="accountId" defaultValue={existing?.account?.id ?? accounts[0]?.id} aria-label="Conta" className={fieldCls}>
+            <select name="accountId" defaultValue={existing?.account?.id ?? (accounts.some((a) => a.id === defaultAccountId) ? defaultAccountId : accounts[0]?.id)} aria-label="Conta" className={fieldCls}>
               {accounts.map((a) => (
                 <option key={a.id} value={a.id}>{a.name}</option>
               ))}

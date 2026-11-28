@@ -64,6 +64,7 @@ function matches(i: TransactionItem, f: Filters, meId: string) {
 }
 
 function itemHref(t: TransactionItem, month: string) {
+  if (t.kind === 'adjustment' && t.account) return `/contas/${t.account.id}`;
   if (t.card && t.invoice) return `/cartoes/compras/${t.id}?fatura=${t.invoice.month}`;
   if (t.transfer) return `/transferencias/${t.transfer.id}?mes=${month}`;
   if (t.kind === 'invoice_payment' && t.invoice) return `/cartoes/${t.invoice.cardId}?mes=${t.invoice.month}`;
@@ -71,14 +72,14 @@ function itemHref(t: TransactionItem, month: string) {
 }
 
 function special(t: TransactionItem): IconSpecial | undefined {
-  if (t.transfer) return 'transfer';
+  if (t.transfer || t.kind === 'adjustment') return 'transfer';
   if (t.kind === 'invoice_payment') return 'invoice';
   return undefined;
 }
 
 const title = (t: TransactionItem) => `${t.description}${t.series?.type === 'installment' ? ` ${t.series.number}/${t.series.total}` : ''}`;
 const categoryLabel = (t: TransactionItem) =>
-  t.transfer ? 'Transferência' : t.kind === 'invoice_payment' ? 'Pagamento de fatura' : (t.category?.name ?? 'Sem categoria');
+  t.kind === 'adjustment' ? 'Reajuste de saldo' : t.transfer ? 'Transferência' : t.kind === 'invoice_payment' ? 'Pagamento de fatura' : (t.category?.name ?? 'Sem categoria');
 const accountLabel = (t: TransactionItem) =>
   t.transfer ? `${t.account?.name ?? ''} → ${t.transfer.to?.name ?? ''}` : t.card ? `${t.card.name} (cartão)` : (t.account?.name ?? '');
 
@@ -96,9 +97,9 @@ function toRow(t: TransactionItem, month: string, today: string): Row {
     categoryLabel: categoryLabel(t),
     account: accountLabel(t),
     who: t.createdBy.name.split(' ')[0] ?? null,
-    amount: t.amount,
-    sign: t.transfer ? '' : t.kind === 'income' ? '+' : '−',
-    tone: t.ignored ? 'muted' : t.kind === 'income' ? 'income' : t.transfer || t.kind === 'invoice_payment' ? 'neutral' : 'expense',
+    amount: Math.abs(t.amount),
+    sign: t.transfer ? '' : t.kind === 'adjustment' ? (t.amount < 0 ? '−' : '+') : t.kind === 'income' ? '+' : '−',
+    tone: t.ignored ? 'muted' : t.kind === 'income' ? 'income' : t.transfer || t.kind === 'invoice_payment' || t.kind === 'adjustment' ? 'neutral' : 'expense',
     toggle: movement ? { paid: t.status === 'paid', late, word: t.status === 'paid' ? (t.kind === 'income' ? 'Recebido' : 'Pago') : late ? 'Vencido' : 'Pendente' } : null,
     badge: t.card
       ? { text: 'Cartão', tone: 'neutral' }
@@ -106,7 +107,9 @@ function toRow(t: TransactionItem, month: string, today: string): Row {
         ? { text: t.status === 'paid' ? 'Feita' : 'Agendada', tone: t.status === 'paid' ? 'ok' : 'warn' }
         : t.kind === 'invoice_payment'
           ? { text: 'Pago', tone: 'ok' }
-          : null,
+          : t.kind === 'adjustment'
+            ? { text: 'Ajuste', tone: 'neutral' }
+            : null,
   };
 }
 
@@ -120,6 +123,7 @@ function endOfDayBalances(items: TransactionItem[], accounts: AccountSummary[], 
   const effect = (t: TransactionItem) => {
     if (t.ignored || t.card || !t.account || !included.has(t.account.id)) return 0;
     if (t.transfer) return t.transfer.to && included.has(t.transfer.to.id) ? 0 : -t.amount;
+    if (t.kind === 'adjustment') return t.amount;
     return t.kind === 'income' ? t.amount : -t.amount;
   };
   const days = [...new Set(items.map((i) => i.date))];

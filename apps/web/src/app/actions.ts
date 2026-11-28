@@ -141,21 +141,6 @@ export async function acceptInviteAction(_: FormState, form: FormData): Promise<
   redirect('/inicio');
 }
 
-export async function createAccountAction(_: FormState, form: FormData): Promise<FormState> {
-  const workspaceId = form.get('workspaceId')?.toString() ?? '';
-  const initial = parseBRL(form.get('initialBalance')?.toString() || '0');
-  if (initial === null) return { ok: false, fields: { initialBalance: 'Valor inválido' } };
-  const parsed = createAccountSchema.safeParse({ name: form.get('name'), type: form.get('type'), initialBalance: initial });
-  if (!parsed.success) return fieldErrors(parsed.error);
-  try {
-    await api(`/workspaces/${workspaceId}/accounts`, { method: 'POST', body: parsed.data });
-  } catch (e) {
-    return apiFailure(e);
-  }
-  revalidatePath('/inicio');
-  return { ok: true, message: 'Conta criada.' };
-}
-
 /** Tema escolhido pela pessoa: escuro (padrão), claro ou seguir o aparelho. Guardado só no navegador. */
 export async function setThemeAction(form: FormData) {
   const theme = form.get('theme')?.toString();

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArrowDown, ArrowLeftRight, ArrowUp, ChevronRight, CreditCard, Landmark, PiggyBank, Wallet, type LucideIcon } from 'lucide-react';
+import { ArrowDown, ArrowLeftRight, ArrowUp, ChevronRight, CreditCard, Plus, type LucideIcon } from 'lucide-react';
+import { AccountIcon } from '@/components/account-icon';
 import { ACCOUNT_TYPE_LABELS, formatBRL, todayIn, type AccountType } from '@finflow/shared';
 import { AppShell } from '@/components/app-shell';
 import { CategoryDonut, expenseSlices } from '@/components/category-donut';
@@ -10,18 +11,8 @@ import { api } from '@/lib/api';
 import { monthLabel } from '@/lib/format';
 import { getContext } from '@/lib/session';
 import type { AccountSummary, CardSummary, TransactionList } from '@/lib/types';
-import { NewAccountForm } from './new-account-form';
 
 export const metadata: Metadata = { title: 'Início' };
-
-const ACCOUNT_ICON: Record<string, LucideIcon> = { savings: PiggyBank, cash: Wallet, investment: PiggyBank };
-const ACCOUNT_COLORS = ['#1c7ed6', '#e8590c', '#7048e8', '#2f9e44', '#d6336c', '#0c8599'];
-
-function accountColor(name: string) {
-  let h = 0;
-  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return ACCOUNT_COLORS[h % ACCOUNT_COLORS.length]!;
-}
 
 function Card({ title, href, linkLabel = 'Ver tudo', children }: { title: string; href?: string; linkLabel?: string; children: React.ReactNode }) {
   return (
@@ -116,18 +107,15 @@ export default async function Page() {
       ) : null}
 
       <div className="grid gap-4 md:grid-cols-2">
-        <Card title="Contas">
+        <Card title="Contas" href="/contas">
           {accounts.length === 0 ? (
             <p className="text-[15px] text-ink-2">Cadastre sua primeira conta para ver seu saldo.</p>
           ) : (
             <ul className="flex flex-col">
-              {accounts.map((a) => {
-                const Icon = ACCOUNT_ICON[a.type] ?? Landmark;
-                return (
-                  <li key={a.id} className="flex items-center gap-3 border-t border-border py-2.5 first:border-t-0 first:pt-0">
-                    <span className="grid size-9 shrink-0 place-items-center rounded-full text-white" style={{ background: accountColor(a.name) }} aria-hidden>
-                      <Icon size={18} strokeWidth={2} />
-                    </span>
+              {accounts.map((a) => (
+                  <li key={a.id} className="border-t border-border first:border-t-0">
+                    <Link href={`/contas/${a.id}`} className="flex items-center gap-3 py-2.5 first:pt-0">
+                    <AccountIcon account={a} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[15px]">{a.name}</span>
                       <span className="block text-[12px] text-ink-2">
@@ -136,12 +124,18 @@ export default async function Page() {
                       </span>
                     </span>
                     <span className={`num text-[15px] font-semibold ${a.currentBalance < 0 ? 'text-expense' : ''}`}>{formatBRL(a.currentBalance)}</span>
+                    </Link>
                   </li>
-                );
-              })}
+              ))}
             </ul>
           )}
-          {canWrite ? <NewAccountForm workspaceId={ctx.active.id} /> : <p className="text-[13px] text-ink-2">Você tem acesso só de leitura neste espaço.</p>}
+          {canWrite ? (
+            <Link href="/contas/nova" className="flex items-center gap-2 text-[14px] font-semibold uppercase tracking-[0.4px] text-brand-strong">
+              <Plus size={18} aria-hidden /> Nova conta
+            </Link>
+          ) : (
+            <p className="text-[13px] text-ink-2">Você tem acesso só de leitura neste espaço.</p>
+          )}
         </Card>
 
         <Card title={`Despesas de ${monthLabel(today.slice(0, 7)).split(' de ')[0]!.toLowerCase()}`} href="/lancamentos?filtro=despesas" linkLabel="Ver">

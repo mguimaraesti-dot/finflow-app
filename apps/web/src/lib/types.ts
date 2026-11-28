@@ -16,9 +16,16 @@ export interface AccountSummary {
   id: string;
   name: string;
   type: string;
+  color: string | null;
   includeInTotal: boolean;
+  archived: boolean;
+  openingDate: string;
+  initialBalance: number;
   currentBalance: number;
   projectedBalance: number;
+  /** Só quando pedido com ?month= */
+  monthEndBalance?: number;
+  monthEndProjected?: number;
 }
 
 export interface PendingInvite {
@@ -39,7 +46,7 @@ export interface Category {
 
 export interface TransactionItem {
   id: string;
-  kind: 'income' | 'expense' | 'invoice_payment' | 'transfer_out';
+  kind: 'income' | 'expense' | 'invoice_payment' | 'transfer_out' | 'adjustment';
   amount: number;
   description: string;
   date: string;

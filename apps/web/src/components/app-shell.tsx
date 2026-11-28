@@ -1,20 +1,22 @@
 import Link from 'next/link';
-import { CalendarClock, ChevronDown, CreditCard, Home, List, LogOut, Plus, Users } from 'lucide-react';
+import { CalendarClock, ChevronDown, CreditCard, Home, Landmark, List, LogOut, Plus, Users } from 'lucide-react';
 import { logoutAction, switchWorkspaceAction } from '@/app/actions';
 import type { Me, WorkspaceSummary } from '@/lib/types';
 import { ThemeButton } from './theme-button';
 
 const NAV = [
   { href: '/inicio', label: 'Início', short: 'Início', icon: Home },
-  { href: '/lancamentos', label: 'Lançamentos', short: 'Lançamentos', icon: List },
+  { href: '/contas', label: 'Contas', short: 'Contas', icon: Landmark },
+  { href: '/lancamentos', label: 'Transações', short: 'Transações', icon: List },
   { href: '/a-pagar', label: 'A pagar e receber', short: 'A pagar', icon: CalendarClock },
   { href: '/cartoes', label: 'Cartões', short: 'Cartões', icon: CreditCard },
   { href: '/espacos', label: 'Espaços', short: 'Espaços', icon: Users },
 ] as const;
 
-// No celular cabem quatro destinos ao redor do botão de lançar; "A pagar" fica no Início.
-const MOBILE_LEFT = [NAV[0], NAV[1]];
-const MOBILE_RIGHT = [NAV[3], NAV[4]];
+// No celular cabem quatro destinos ao redor do botão de lançar; "A pagar" fica no Início e
+// "Espaços" no botão de pessoas do topo.
+const MOBILE_LEFT = [NAV[0], NAV[2]];
+const MOBILE_RIGHT = [NAV[1], NAV[4]];
 
 export function AppShell({
   me,
@@ -107,6 +109,9 @@ export function AppShell({
               </div>
             </details>
             <div className="flex gap-2 md:hidden">
+              <Link href="/espacos" aria-label="Espaços e convites" className="grid size-11 place-items-center rounded-full bg-surface-2 text-ink-2">
+                <Users size={20} strokeWidth={1.5} aria-hidden />
+              </Link>
               <ThemeButton />
               <form action={logoutAction}>
                 <button aria-label="Sair" className="grid size-11 place-items-center rounded-full bg-surface-2 text-ink-2">
