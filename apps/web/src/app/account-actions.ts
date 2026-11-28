@@ -33,9 +33,16 @@ function read(form: FormData) {
     type: str(form, 'type'),
     initialBalance: Number(form.get('initialBalance') || 0),
     openingDate: str(form, 'openingDate'),
-    color: str(form, 'color') ?? null,
+    color: str(form, 'color')?.toLowerCase() ?? null,
     includeInTotal: form.get('includeInTotal') === 'on',
+    institutionId: str(form, 'institutionId') ?? null,
   };
+}
+
+/** Volta para a tela de contas (mantendo o mês); só caminhos de /contas. */
+function back(form: FormData) {
+  const href = str(form, 'closeHref') ?? '/contas';
+  return /^\/contas(\?[\w=&%.-]*)?$/.test(href) ? href : '/contas';
 }
 
 export async function saveAccountAction(_: FormState, form: FormData): Promise<FormState> {
@@ -48,7 +55,7 @@ export async function saveAccountAction(_: FormState, form: FormData): Promise<F
       if (!parsed.success) return fieldErrors(parsed.error);
       await api(`/workspaces/${workspaceId}/accounts/${id}`, { method: 'PATCH', body: parsed.data });
     } else {
-      const parsed = createAccountSchema.safeParse({ ...data, color: data.color ?? undefined });
+      const parsed = createAccountSchema.safeParse({ ...data, color: data.color ?? undefined, openingDate: data.openingDate });
       if (!parsed.success) return fieldErrors(parsed.error);
       await api(`/workspaces/${workspaceId}/accounts`, { method: 'POST', body: parsed.data });
     }
@@ -56,13 +63,19 @@ export async function saveAccountAction(_: FormState, form: FormData): Promise<F
     return apiFailure(e);
   }
   refresh();
-  redirect('/contas');
+  const to = back(form);
+  if (form.get('again') === '1') redirect(`${to}${to.includes('?') ? '&' : '?'}nova=1`);
+  redirect(to);
 }
 
 export async function adjustAccountAction(_: FormState, form: FormData): Promise<FormState> {
   const workspaceId = str(form, 'workspaceId') ?? '';
   const id = str(form, 'id') ?? '';
-  const parsed = adjustBalanceSchema.safeParse({ balance: Number(form.get('balance') || 0) });
+  const parsed = adjustBalanceSchema.safeParse({
+    balance: Number(form.get('balance') || 0),
+    mode: form.get('mode') === 'initial' ? 'initial' : 'transaction',
+    description: str(form, 'description'),
+  });
   if (!parsed.success) return fieldErrors(parsed.error);
   try {
     await api(`/workspaces/${workspaceId}/accounts/${id}/adjust`, { method: 'POST', body: parsed.data });
@@ -70,7 +83,16 @@ export async function adjustAccountAction(_: FormState, form: FormData): Promise
     return apiFailure(e);
   }
   refresh();
-  return { ok: true, message: 'Saldo reajustado. A diferença entrou como “Reajuste de saldo”.' };
+  const to = back(form);
+  redirect(`${to}${to.includes('?') ? '&' : '?'}conta=${id}`);
+}
+
+/** Chave "Incluir na soma da tela inicial" nos detalhes da conta. */
+export async function toggleIncludeAction(form: FormData) {
+  const workspaceId = str(form, 'workspaceId') ?? '';
+  const id = str(form, 'id') ?? '';
+  await api(`/workspaces/${workspaceId}/accounts/${id}`, { method: 'PATCH', body: { includeInTotal: form.get('include') === '1' } });
+  refresh();
 }
 
 export async function setAccountArchivedAction(form: FormData) {

@@ -17,6 +17,7 @@ export interface AccountSummary {
   name: string;
   type: string;
   color: string | null;
+  institution: { id: string; name: string; code: string | null; color: string | null } | null;
   includeInTotal: boolean;
   archived: boolean;
   openingDate: string;

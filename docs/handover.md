@@ -106,6 +106,10 @@ Material, roxo `#7C4DFF`, Maven Pro + Noto Sans, cantos de 25px, trilho lateral 
 `apps/web/src/app/globals.css`; escuro é o padrão, com claro e automático pelo botão de tema (cookie
 `ff_theme`). Nome e logo são do FinFlow. Se o app for aberto ao público, rever a semelhança visual.
 
+**Instituições:** catálogo global em `institutions` (nome, código COMPE, cor da marca), semeado
+pela migration `20261128000000`. Só nome e cor: logotipos são marcas de terceiros e não ficam no app
+(o círculo mostra as iniciais na cor da marca).
+
 ## 6. Pendências e dívidas conhecidas
 
 - Editar um lançamento de série altera só aquele mês.

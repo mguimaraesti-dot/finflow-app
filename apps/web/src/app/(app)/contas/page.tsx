@@ -1,14 +1,18 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Archive, ChartLine, ChevronLeft, ChevronRight, CircleDollarSign, EllipsisVertical, Info, Pencil, Plus, RefreshCcw, Wallet } from 'lucide-react';
+import { Archive, ChartLine, ChevronDown, ChevronLeft, ChevronRight, CircleDollarSign, EllipsisVertical, Info, Pencil, Plus, RefreshCcw, Wallet } from 'lucide-react';
 import { ACCOUNT_TYPE_LABELS, formatBRL, isValidMonth, shiftMonth, todayIn, type AccountType } from '@finflow/shared';
-import { setAccountArchivedAction } from '@/app/account-actions';
-import { AccountIcon } from '@/components/account-icon';
+import { setAccountArchivedAction, toggleIncludeAction } from '@/app/account-actions';
+import { AccountIcon, type InstitutionRef } from '@/components/account-icon';
+import { Modal } from '@/components/modal';
 import { AppShell } from '@/components/app-shell';
 import { api } from '@/lib/api';
 import { monthLabel } from '@/lib/format';
 import { getContext } from '@/lib/session';
-import type { AccountSummary } from '@/lib/types';
+import type { AccountSummary, TransactionList } from '@/lib/types';
+import { AccountModalForm } from './_modals/account-modal-form';
+import { AdjustModalForm } from './_modals/adjust-modal-form';
+import { InstitutionPicker } from './_modals/institution-picker';
 
 export const metadata: Metadata = { title: 'Contas' };
 
@@ -19,7 +23,13 @@ function Money({ value }: { value: number }) {
   return <span className={`num font-semibold ${value < 0 ? 'text-expense' : ''}`}>{formatBRL(value)}</span>;
 }
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ mes?: string; arquivadas?: string }> }) {
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ mes?: string; arquivadas?: string; nova?: string; inst?: string; conta?: string; editar?: string; reajuste?: string }>;
+}) {
   const sp = await searchParams;
   const today = todayIn('America/Sao_Paulo');
   const month = sp.mes && isValidMonth(sp.mes) ? sp.mes : today.slice(0, 7);
@@ -36,6 +46,30 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
   const totalAtual = counted.reduce((s, a) => s + atual(a), 0);
   const totalPrevisto = counted.reduce((s, a) => s + previsto(a), 0);
   const qs = (m: string) => `/contas?mes=${m}${archived ? '&arquivadas=1' : ''}`;
+  const base = qs(month);
+  const withParam = (p: string) => `${base}&${p}`;
+
+  // Janelas controladas pela URL
+  const creating = canWrite && sp.nova === '1';
+  const pickedInst = creating ? sp.inst : undefined;
+  const detailId = sp.conta && UUID.test(sp.conta) ? sp.conta : undefined;
+  const editId = canWrite && sp.editar && UUID.test(sp.editar) ? sp.editar : undefined;
+  const adjustId = canWrite && sp.reajuste && UUID.test(sp.reajuste) ? sp.reajuste : undefined;
+  const needInstitutions = creating || Boolean(editId);
+  const [institutions, monthTx] = await Promise.all([
+    needInstitutions ? api<InstitutionRef[]>('/institutions', { returnTo: here }) : Promise.resolve([] as InstitutionRef[]),
+    detailId ? api<TransactionList>(`/workspaces/${ctx.active.id}/transactions?month=${month}`, { returnTo: here }) : Promise.resolve(null),
+  ]);
+  const detail = detailId ? accounts.find((a) => a.id === detailId) : undefined;
+  const editing = editId ? accounts.find((a) => a.id === editId) : undefined;
+  const adjusting = adjustId ? accounts.find((a) => a.id === adjustId) : undefined;
+  const counts = detail && monthTx
+    ? {
+        expense: monthTx.items.filter((t) => t.account?.id === detail.id && t.kind === 'expense').length,
+        income: monthTx.items.filter((t) => t.account?.id === detail.id && t.kind === 'income').length,
+        transfer: monthTx.items.filter((t) => t.transfer && (t.account?.id === detail.id || t.transfer.to?.id === detail.id)).length,
+      }
+    : null;
 
   return (
     <AppShell {...ctx} current="/contas">
@@ -56,7 +90,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
         <h1 className="text-[26px] md:text-[32px]">{archived ? 'Contas arquivadas' : 'Contas'}</h1>
         <div className="flex items-center gap-2">
           {canWrite && !archived ? (
-            <Link href="/contas/nova" aria-label="Nova conta" title="Nova conta" className={`${iconBtn} text-brand`}>
+            <Link href={withParam('nova=1')} scroll={false} aria-label="Nova conta" title="Nova conta" className={`${iconBtn} text-brand`}>
               <Plus size={22} aria-hidden />
             </Link>
           ) : null}
@@ -103,7 +137,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
 
         <section className="grid content-start gap-5 sm:grid-cols-2 2xl:grid-cols-3 xl:order-1">
           {canWrite && !archived ? (
-            <Link href="/contas/nova" className={`${card} flex min-h-[132px] flex-col items-center justify-center gap-3 hover:bg-surface-2/50 sm:min-h-[200px]`}>
+            <Link href={withParam('nova=1')} scroll={false} className={`${card} flex min-h-[132px] flex-col items-center justify-center gap-3 hover:bg-surface-2/50 sm:min-h-[200px]`}>
               <span className="grid size-[68px] place-items-center rounded-full border-2 border-brand text-brand" aria-hidden>
                 <Plus size={28} />
               </span>
@@ -116,6 +150,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
           {accounts.map((a) => (
             <article key={a.id} className={`${card} flex min-h-[200px] flex-col`}>
               <header className="flex items-center gap-3 px-5 pt-5">
+                <Link href={withParam(`conta=${a.id}`)} scroll={false} className="flex min-w-0 flex-1 items-center gap-3" aria-label={`Detalhes de ${a.name}`}>
                 <AccountIcon account={a} size={36} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[18px] font-semibold" style={{ fontFamily: 'var(--font-heading)' }}>{a.name}</span>
@@ -124,6 +159,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
                     {a.includeInTotal ? '' : ' · fora do saldo geral'}
                   </span>
                 </span>
+                </Link>
                 {canWrite ? (
                   <details className="relative">
                     <summary className="grid size-9 cursor-pointer list-none place-items-center rounded-full text-ink-2 hover:bg-surface-2" aria-label={`Opções de ${a.name}`}>
@@ -141,18 +177,23 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
                         </form>
                       ) : (
                         <>
-                          <Link href={`/contas/${a.id}`} className="flex items-center gap-2 px-4 py-2.5 text-[14px] hover:bg-surface-2">
+                          <Link href={withParam(`editar=${a.id}`)} scroll={false} className="flex items-center gap-2 px-4 py-2.5 text-[14px] hover:bg-surface-2">
                             <Pencil size={16} aria-hidden /> Editar
                           </Link>
-                          <Link href={`/contas/${a.id}#reajustar`} className="flex items-center gap-2 px-4 py-2.5 text-[14px] hover:bg-surface-2">
+                          <Link href={withParam(`reajuste=${a.id}`)} scroll={false} className="flex items-center gap-2 px-4 py-2.5 text-[14px] hover:bg-surface-2">
                             <RefreshCcw size={16} aria-hidden /> Reajustar saldo
                           </Link>
                           <Link href={`/lancamentos?mes=${month}&conta=${a.id}`} className="flex items-center gap-2 px-4 py-2.5 text-[14px] hover:bg-surface-2">
                             <ChartLine size={16} aria-hidden /> Ver transações
                           </Link>
-                          <Link href={`/contas/${a.id}#excluir`} className="flex items-center gap-2 px-4 py-2.5 text-[14px] text-expense hover:bg-surface-2">
-                            <Archive size={16} aria-hidden /> Arquivar
-                          </Link>
+                          <form action={setAccountArchivedAction}>
+                            <input type="hidden" name="workspaceId" value={ctx.active.id} />
+                            <input type="hidden" name="id" value={a.id} />
+                            <input type="hidden" name="archive" value="1" />
+                            <button className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-[14px] text-expense hover:bg-surface-2">
+                              <Archive size={16} aria-hidden /> Arquivar
+                            </button>
+                          </form>
                         </>
                       )}
                     </div>
@@ -183,6 +224,121 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
           ))}
         </section>
       </div>
+
+      {creating && !pickedInst ? (
+        <Modal title="Qual é a instituição financeira da conta que você quer adicionar?" closeHref={base}>
+          <InstitutionPicker
+            institutions={institutions}
+            hrefFor={Object.fromEntries([...institutions.map((i) => [i.id, withParam(`nova=1&inst=${i.id}`)]), ['none', withParam('nova=1&inst=none')]])}
+          />
+        </Modal>
+      ) : null}
+
+      {creating && pickedInst ? (
+        <Modal title="Nova conta" closeHref={base}>
+          <AccountModalForm
+            workspaceId={ctx.active.id}
+            institution={institutions.find((i) => i.id === pickedInst) ?? null}
+            changeInstitutionHref={withParam('nova=1')}
+            closeHref={base}
+          />
+        </Modal>
+      ) : null}
+
+      {editing ? (
+        <Modal title="Editar conta" closeHref={withParam(`conta=${editing.id}`)}>
+          <AccountModalForm workspaceId={ctx.active.id} existing={editing} institution={editing.institution} institutions={institutions} closeHref={base} />
+        </Modal>
+      ) : null}
+
+      {adjusting ? (
+        <Modal title="Reajuste de saldo" closeHref={withParam(`conta=${adjusting.id}`)}>
+          <AdjustModalForm workspaceId={ctx.active.id} id={adjusting.id} current={adjusting.currentBalance} initial={adjusting.initialBalance} closeHref={base} />
+        </Modal>
+      ) : null}
+
+      {detail && counts && !editing && !adjusting ? (
+        <Modal title="Detalhes da conta" closeHref={base}>
+          <div className="flex flex-col items-center gap-3 text-center">
+            <details className="relative">
+              <summary className="flex cursor-pointer list-none items-center gap-2 rounded-full border border-brand px-5 py-2 text-[17px] text-brand-strong" style={{ fontFamily: 'var(--font-heading)' }}>
+                {detail.name} <ChevronDown size={18} aria-hidden />
+              </summary>
+              <div className="absolute left-1/2 z-10 mt-2 w-64 -translate-x-1/2 overflow-hidden rounded-[16px] border border-border bg-surface py-1 text-left shadow-xl">
+                {accounts.map((a) => (
+                  <Link key={a.id} href={withParam(`conta=${a.id}`)} scroll={false} className="flex items-center gap-3 px-4 py-2.5 text-[14px] hover:bg-surface-2">
+                    <AccountIcon account={a} size={26} /> {a.name}
+                  </Link>
+                ))}
+              </div>
+            </details>
+            <p className="text-[15px] text-ink-2">Saldo atual</p>
+            <p className={`num text-[26px] font-medium ${detail.currentBalance < 0 ? 'text-expense' : ''}`}>{formatBRL(detail.currentBalance)}</p>
+            {canWrite ? (
+              <Link href={withParam(`reajuste=${detail.id}`)} scroll={false} className="rounded-full bg-brand px-5 py-2 text-[13px] font-semibold uppercase tracking-[0.4px] text-on-brand">
+                Reajuste de saldo
+              </Link>
+            ) : null}
+          </div>
+          <dl className="mt-6 flex flex-col gap-4 text-[15px]">
+            <div className="flex justify-between gap-3">
+              <dt className="text-ink-2">Tipo de conta</dt>
+              <dd className="font-semibold">{ACCOUNT_TYPE_LABELS[detail.type as AccountType] ?? 'Conta'}</dd>
+            </div>
+            {detail.institution ? (
+              <div className="flex justify-between gap-3">
+                <dt className="text-ink-2">Instituição</dt>
+                <dd className="font-semibold">{detail.institution.name}</dd>
+              </div>
+            ) : null}
+            <div className="flex justify-between gap-3">
+              <dt className="text-ink-2">Saldo inicial</dt>
+              <dd><Money value={detail.initialBalance} /></dd>
+            </div>
+            {[
+              ['Quantidade de despesas', counts.expense, counts.expense === 1 ? 'despesa' : 'despesas', 'despesas', 'text-expense'],
+              ['Quantidade de receitas', counts.income, counts.income === 1 ? 'receita' : 'receitas', 'receitas', 'text-income'],
+              ['Quantidade de transferências', counts.transfer, counts.transfer === 1 ? 'transferência' : 'transferências', 'transferencias', ''],
+            ].map(([label, n, word, filtro, tone]) => (
+              <div key={label as string} className="flex justify-between gap-3">
+                <dt className="text-ink-2">{label as string} <span className="text-[12px]">em {monthLabel(month).split(' de ')[0]!.toLowerCase()}</span></dt>
+                <dd>
+                  <Link href={`/lancamentos?mes=${month}&conta=${detail.id}&filtro=${filtro as string}`} className={`flex items-center gap-1 font-semibold ${tone as string}`}>
+                    {n as number} {word as string} <ChevronRight size={16} aria-hidden />
+                  </Link>
+                </dd>
+              </div>
+            ))}
+            {canWrite ? (
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-ink-2">Incluir na soma da tela inicial</dt>
+                <dd>
+                  <form action={toggleIncludeAction}>
+                    <input type="hidden" name="workspaceId" value={ctx.active.id} />
+                    <input type="hidden" name="id" value={detail.id} />
+                    <input type="hidden" name="include" value={detail.includeInTotal ? '0' : '1'} />
+                    <button
+                      role="switch"
+                      aria-checked={detail.includeInTotal}
+                      aria-label="Incluir na soma da tela inicial"
+                      className={`relative h-6 w-10 rounded-full transition-colors ${detail.includeInTotal ? 'bg-brand' : 'bg-ink-3/50'}`}
+                    >
+                      <span className={`absolute top-0.5 size-5 rounded-full bg-white shadow transition-all ${detail.includeInTotal ? 'left-[18px]' : 'left-0.5'}`} />
+                    </button>
+                  </form>
+                </dd>
+              </div>
+            ) : null}
+          </dl>
+          {canWrite ? (
+            <div className="mt-6 flex justify-end">
+              <Link href={withParam(`editar=${detail.id}`)} scroll={false} className="text-[14px] font-semibold uppercase tracking-[0.4px] text-brand-strong">
+                Editar conta
+              </Link>
+            </div>
+          ) : null}
+        </Modal>
+      ) : null}
     </AppShell>
   );
 }
