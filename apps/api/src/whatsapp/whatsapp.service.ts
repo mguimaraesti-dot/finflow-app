@@ -223,6 +223,7 @@ export class WhatsappService {
     if (!linked) {
       return { reply: 'Este número ainda não está conectado ao FinFlow. No FinFlow, abra *WhatsApp* no menu, gere o código e mande aqui: *vincular 123456*.', outcome: 'unlinked' };
     }
+    if (!mediaId) this.log.error('áudio recebido sem id de mídia');
     const media = mediaId ? await this.sender.downloadMedia(mediaId) : null;
     if (!media) return { reply: 'Não consegui baixar o áudio. Tente de novo ou mande por texto.', outcome: 'error' };
     const text = await this.transcriber.transcribe(media.data, mime ?? media.mimeType);
