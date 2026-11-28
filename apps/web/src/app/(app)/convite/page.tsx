@@ -1,3 +1,4 @@
+import { Logo } from '@/components/logo';
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -30,7 +31,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-[420px] flex-col justify-center gap-4 px-4">
-      <p className="text-[28px] font-semibold">FinFlow</p>
+      <Logo size={52} subtitle className="self-center" />
       <section className="flex flex-col gap-3 rounded-[25px] bg-surface p-6">
         {problem || !preview ? (
           <p className="text-[15px]">{problem}</p>

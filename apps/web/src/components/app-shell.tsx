@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Logo, LogoMark } from './logo';
 import { ArrowDown, ArrowLeftRight, ArrowUp, CalendarClock, ChevronDown, ChevronLeft, ChevronRight, CreditCard, Home, Landmark, List, LogOut, Plus, Users } from 'lucide-react';
 import { cookies } from 'next/headers';
 import { logoutAction, setNavAction, switchWorkspaceAction } from '@/app/actions';
@@ -80,10 +81,9 @@ export async function AppShell({
         <Link
           href="/inicio"
           aria-label="FinFlow, início"
-          className={full ? 'mb-5 px-3 text-[30px] font-bold tracking-tight' : 'mb-3 grid size-10 place-items-center rounded-[14px] bg-brand-tint text-[17px] font-bold text-brand-strong'}
-          style={{ fontFamily: 'var(--font-heading)' }}
+          className={full ? 'mb-5 px-1' : 'mb-3 grid size-12 place-items-center'}
         >
-          {full ? 'finflow' : 'FF'}
+          {full ? <Logo size={38} /> : <LogoMark size={36} />}
         </Link>
         <details className="relative mb-4">
           <summary
@@ -138,7 +138,10 @@ export async function AppShell({
       <div className="mx-auto flex w-full min-w-0 max-w-[1480px] flex-col">
         <header className="flex flex-col gap-3 px-4 pt-6 md:px-10 xl:px-16">
           <div className="flex items-center justify-between gap-3">
-            <p className="text-[13px] text-ink-2 md:hidden">Olá, {me.name.split(' ')[0]}</p>
+            <p className="flex items-center gap-2.5 text-[13px] text-ink-2 md:hidden">
+              <LogoMark size={30} />
+              Olá, {me.name.split(' ')[0]}
+            </p>
             {workspaces.length > 1 ? (
               <form action={switchWorkspaceAction} role="tablist" aria-label="Espaço" className="hidden auto-cols-fr grid-flow-col gap-[3px] rounded-full bg-surface p-[3px] md:grid">
                 {workspaces.map((w) => (
