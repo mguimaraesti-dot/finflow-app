@@ -9,6 +9,8 @@ const envSchema = z.object({
   WEB_URL: z.string().url().default('http://localhost:3000'),
   /** Login com Google via Supabase Auth. Sem estas duas, o login com Google fica desligado. */
   SUPABASE_URL: z.string().url().optional(),
+  /** off = só login com Google: cadastro, login e recuperação por senha respondem 403. */
+  PASSWORD_AUTH: z.enum(['on', 'off']).default('on'),
   SUPABASE_PUBLISHABLE_KEY: z.string().min(10).optional(),
 });
 

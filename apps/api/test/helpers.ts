@@ -18,6 +18,7 @@ export const testConfig: AppConfig = {
   API_PORT: 0,
   API_CORS_ORIGIN: 'http://localhost:3000',
   WEB_URL: 'http://localhost:3000',
+  PASSWORD_AUTH: 'on',
 };
 
 /** Conexão de dono do schema: só para limpar o banco e inspecionar, nunca no app. */
@@ -32,8 +33,8 @@ export async function resetDatabase() {
   if (list) await owner.$executeRawUnsafe(`TRUNCATE ${list} RESTART IDENTITY CASCADE`);
 }
 
-export async function startApp(): Promise<{ app: INestApplication; mailer: MailerService }> {
-  const app = await createApp(testConfig);
+export async function startApp(overrides: Partial<typeof testConfig> = {}): Promise<{ app: INestApplication; mailer: MailerService }> {
+  const app = await createApp({ ...testConfig, ...overrides });
   await app.init();
   return { app, mailer: app.get(MailerService) };
 }

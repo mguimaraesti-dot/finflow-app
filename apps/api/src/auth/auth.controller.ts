@@ -1,4 +1,5 @@
-import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, HttpCode, Inject, Post } from '@nestjs/common';
+import { APP_CONFIG, type AppConfig } from '../config';
 import { z } from 'zod';
 import { Throttle } from '@nestjs/throttler';
 import {
@@ -18,12 +19,22 @@ const googleSchema = z.object({ accessToken: z.string().min(20).max(8192) });
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly auth: AuthService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+  ) {}
+
+  private requirePasswordAuth() {
+    if (this.config.PASSWORD_AUTH === 'off') {
+      throw new ForbiddenException({ error: 'password_auth_disabled', message: 'Entre com o Google' });
+    }
+  }
 
   @Public()
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Post('register')
   register(@Body(new ZodPipe(registerSchema)) body: RegisterInput, @ClientInfo() client: ClientInfo) {
+    this.requirePasswordAuth();
     return this.auth.register(body, client);
   }
 
@@ -32,6 +43,7 @@ export class AuthController {
   @HttpCode(200)
   @Post('login')
   login(@Body(new ZodPipe(loginSchema)) body: LoginInput, @ClientInfo() client: ClientInfo) {
+    this.requirePasswordAuth();
     return this.auth.login(body, client);
   }
 
@@ -78,6 +90,7 @@ export class AuthController {
   @HttpCode(202)
   @Post('forgot-password')
   async forgot(@Body(new ZodPipe(forgotPasswordSchema)) body: { email: string }, @ClientInfo() client: ClientInfo) {
+    this.requirePasswordAuth();
     await this.auth.forgotPassword(body.email, client);
     return { message: 'Se houver uma conta com este e-mail, enviamos um link para redefinir a senha.' };
   }
@@ -87,6 +100,7 @@ export class AuthController {
   @HttpCode(204)
   @Post('reset-password')
   reset(@Body(new ZodPipe(resetPasswordSchema)) body: { token: string; password: string }, @ClientInfo() client: ClientInfo) {
+    this.requirePasswordAuth();
     return this.auth.resetPassword(body.token, body.password, client);
   }
 }

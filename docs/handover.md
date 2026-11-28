@@ -88,6 +88,11 @@ a do Supabase). O botão só aparece com `GOOGLE_LOGIN=on` na Web.
 **Variáveis já na Vercel:** `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` (API e Web, chave pública) e
 `SITE_URL` (Web) e `GOOGLE_LOGIN=on` (Web).
 
+**Só Google (desde 28/11/2026):** `PASSWORD_AUTH=off` na API e `PASSWORD_LOGIN=off` na Web. A API
+responde 403 a cadastro, login e recuperação por senha, e a Web mostra só o botão do Google
+(cadastro e "Esqueci a senha" levam para Entrar). Para voltar a aceitar senha, troque as duas
+variáveis para `on` e publique de novo.
+
 **Configuração feita pelo dono (o segredo do Google fica só no Google Cloud e no Supabase).** O provedor
 Email do Supabase foi desligado: o FinFlow não usa o cadastro do Supabase. Para refazer:
 1. Google Cloud → APIs e serviços → Credenciais → ID do cliente OAuth (Aplicativo da Web).
@@ -103,7 +108,7 @@ Email do Supabase foi desligado: o FinFlow não usa o cadastro do Supabase. Para
 - Estorno no cartão existe na API, sem botão na tela.
 - Assinatura recorrente no cartão ainda não existe.
 - Limite de tentativas de login é por instância serverless (sem Redis).
-- "Esqueci a senha" não envia e-mail (sem provedor); a tela orienta a entrar com o Google.
+- Login por senha desligado em produção (só Google); o código de senha continua no repositório.
 - Descartados pelo dono por ora: janela de lançamento e tabela com colunas no computador,
   converter lançamento em transferência, e-mail de recuperação, verificação em duas etapas.
 

@@ -11,6 +11,11 @@ export function googleLoginEnabled() {
   return Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_PUBLISHABLE_KEY && process.env.GOOGLE_LOGIN === 'on');
 }
 
+/** PASSWORD_LOGIN=off (com o Google ligado): a Web só oferece "Entrar com Google". */
+export function passwordLoginEnabled() {
+  return !(googleLoginEnabled() && process.env.PASSWORD_LOGIN === 'off');
+}
+
 export async function supabaseServer() {
   const jar = await cookies();
   return createServerClient(process.env.SUPABASE_URL!, process.env.SUPABASE_PUBLISHABLE_KEY!, {

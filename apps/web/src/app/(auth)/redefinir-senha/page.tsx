@@ -1,10 +1,13 @@
+import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
+import { passwordLoginEnabled } from '@/lib/supabase';
 import Link from 'next/link';
 import { ResetForm } from '../forms';
 
 export const metadata: Metadata = { title: 'Nova senha' };
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ token?: string }> }) {
+  if (!passwordLoginEnabled()) redirect('/entrar');
   const { token } = await searchParams;
   if (!token) {
     return (
