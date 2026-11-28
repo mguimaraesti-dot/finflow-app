@@ -164,4 +164,30 @@ describe('webhook do WhatsApp', () => {
     expect(await say('5511988887777', 'Combustível 100')).toContain('não está conectado');
     expect(await owner.transaction.count()).toBe(0);
   });
+
+  it('histórico mostra o que foi entendido, inclusive sem resposta no WhatsApp', async () => {
+    const ana = await registerUser(app, 'Ana');
+    await account(ana, 'Nubank');
+    await say('5511900002222', 'Mercado 30');
+    await connect(ana, '5511988887777');
+    await say('5511988887777', 'Combustível 100');
+    await say('5511988887777', 'sem valor nenhum');
+    await say('5511988887777', 'desfazer');
+
+    const res = await api(app, ana).get('/me/whatsapp/messages').expect(200);
+    const list = res.body as { body: string; outcome: string; reply: string; transaction: { deleted: boolean } | null }[];
+    expect(list.map((m) => [m.body, m.outcome])).toEqual([
+      ['desfazer', 'command'],
+      ['sem valor nenhum', 'error'],
+      ['Combustível 100', 'entry'],
+      [expect.stringMatching(/^vincular \d{6}$/), 'command'],
+    ]);
+    expect(list[2]!.transaction?.deleted).toBe(true);
+    expect(list[2]!.reply).toContain('Transporte');
+    // Mensagem de número desconhecido não guarda texto de ninguém.
+    expect(await owner.whatsappInbox.count({ where: { body: 'Mercado 30' } })).toBe(0);
+
+    const bruno = await registerUser(app, 'Bruno');
+    expect((await api(app, bruno).get('/me/whatsapp/messages').expect(200)).body).toEqual([]);
+  });
 });

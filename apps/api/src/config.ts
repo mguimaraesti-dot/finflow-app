@@ -22,7 +22,7 @@ const envSchema = z.object({
   WHATSAPP_VERIFY_TOKEN: z.string().min(16).optional(),
   /** Número exibido para a pessoa salvar nos contatos, ex.: +1 555 123 4567. */
   WHATSAPP_DISPLAY_NUMBER: z.string().optional(),
-  WHATSAPP_GRAPH_VERSION: z.string().regex(/^v\d+\.\d+$/).default('v23.0'),
+  WHATSAPP_GRAPH_VERSION: z.string().regex(/^v\d+\.\d+$/).default('v25.0'),
 });
 
 export type AppConfig = z.infer<typeof envSchema>;

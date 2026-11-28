@@ -36,6 +36,11 @@ export class WhatsappController {
     return this.whatsapp.status(user.userId);
   }
 
+  @Get('messages')
+  messages(@CurrentUser() user: AuthUser) {
+    return this.whatsapp.history(user.userId);
+  }
+
   @Post('code')
   code(@CurrentUser() user: AuthUser, @Body(new ZodPipe(destinationSchema)) body: Destination) {
     if (!this.whatsapp.enabled) throw new ServiceUnavailableException({ error: 'whatsapp_disabled', message: 'Integração com WhatsApp ainda não configurada' });

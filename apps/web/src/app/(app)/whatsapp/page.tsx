@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { MessageCircle } from 'lucide-react';
+import Link from 'next/link';
+import { CheckCircle2, CircleAlert, MessageCircle, Undo2 } from 'lucide-react';
 import { whatsappUnlinkAction } from '@/app/whatsapp-actions';
 import { AppShell } from '@/components/app-shell';
 import { api } from '@/lib/api';
@@ -20,6 +21,27 @@ interface Status {
   } | null;
 }
 
+interface Received {
+  id: string;
+  at: string;
+  body: string | null;
+  outcome: 'entry' | 'command' | 'error' | 'unlinked' | 'unsupported' | null;
+  reply: string | null;
+  transaction: { id: string; workspaceId: string; date: string; deleted: boolean } | null;
+}
+
+/** Resposta do WhatsApp em texto simples: sem asteriscos e sem a dica de "desfazer". */
+function plain(reply: string | null): string[] {
+  return (reply ?? '')
+    .replace(/\*/g, '')
+    .split('\n')
+    .filter((l) => l.trim() && !l.startsWith('Errou?') && !l.startsWith('•') && !l.startsWith('Mande') && !l.startsWith('Também'));
+}
+
+function when(iso: string) {
+  return new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+}
+
 const shadow = 'shadow-[0_2px_1px_-1px_rgba(0,0,0,.2),0_1px_1px_0_rgba(0,0,0,.14),0_1px_3px_0_rgba(0,0,0,.12)]';
 
 const EXAMPLES: [string, string][] = [
@@ -36,9 +58,10 @@ const EXAMPLES: [string, string][] = [
 
 export default async function Page() {
   const ctx = await getContext('/whatsapp');
-  const [status, accounts] = await Promise.all([
+  const [status, accounts, received] = await Promise.all([
     api<Status>('/me/whatsapp', { returnTo: '/whatsapp' }),
     api<AccountSummary[]>(`/workspaces/${ctx.active.id}/accounts`, { returnTo: '/whatsapp' }),
+    api<Received[]>('/me/whatsapp/messages', { returnTo: '/whatsapp' }),
   ]);
   const canWrite = ctx.active.role === 'owner' || ctx.active.role === 'editor';
   const options = accounts.map((a) => ({ id: a.id, name: a.name }));
@@ -119,6 +142,53 @@ export default async function Page() {
             <p className="text-[14px] text-ink-2">Você tem acesso só de leitura no espaço {ctx.active.name}. Troque para um espaço seu para conectar o WhatsApp.</p>
           )}
         </section>
+
+        {link || received.length > 0 ? (
+          <section className={`rounded-[25px] bg-surface p-5 md:p-6 ${shadow}`}>
+            <h2 className="text-[17px] font-semibold">Recebidos pelo WhatsApp</h2>
+            <p className="mb-3 mt-1 text-[13px] text-ink-2">
+              Confira aqui o que o FinFlow entendeu de cada mensagem. Com o número de teste da Meta, a confirmação não chega no WhatsApp de celulares do Brasil.
+            </p>
+            {received.length === 0 ? (
+              <p className="py-3 text-[14px] text-ink-2">Nenhuma mensagem ainda. Mande “Combustível 100” e recarregue esta página.</p>
+            ) : (
+              <ul className="flex flex-col">
+                {received.map((m) => {
+                  const lines = plain(m.reply);
+                  const ok = m.outcome === 'entry' || m.outcome === 'command';
+                  const t = m.transaction;
+                  return (
+                    <li key={m.id} className="flex gap-3 border-t border-border py-3 first:border-t-0">
+                      <span className={`mt-0.5 shrink-0 ${t?.deleted ? 'text-ink-2' : ok ? 'text-income' : 'text-expense'}`} aria-hidden>
+                        {t?.deleted ? <Undo2 size={20} /> : ok ? <CheckCircle2 size={20} /> : <CircleAlert size={20} />}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="flex flex-wrap items-baseline justify-between gap-x-3">
+                          <span className="num truncate text-[15px] font-semibold">“{m.body}”</span>
+                          <span className="num text-[12px] text-ink-2">{when(m.at)}</span>
+                        </p>
+                        {m.outcome === 'entry' && lines.length >= 3 ? (
+                          <p className={`text-[13px] ${t?.deleted ? 'text-ink-2 line-through' : 'text-ink-2'}`}>
+                            {lines[1]} · {lines[2]}
+                          </p>
+                        ) : (
+                          <p className="text-[13px] text-ink-2">{lines[0] ?? ''}</p>
+                        )}
+                        {t && !t.deleted ? (
+                          <Link href={`/lancamentos?mes=${t.date.slice(0, 7)}&editar=${t.id}`} className="text-[13px] font-semibold text-brand">
+                            Ver ou corrigir
+                          </Link>
+                        ) : t?.deleted ? (
+                          <span className="text-[12px] text-ink-2">Desfeito</span>
+                        ) : null}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+        ) : null}
 
         <section className={`rounded-[25px] bg-surface p-5 md:p-6 ${shadow}`}>
           <h2 className="mb-3 text-[17px] font-semibold">O que dá para mandar</h2>

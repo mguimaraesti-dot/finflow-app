@@ -22,9 +22,18 @@ export interface WebhookPayload {
       value?: {
         metadata?: { phone_number_id?: string };
         messages?: { id?: string; from?: string; type?: string; text?: { body?: string } }[];
+        statuses?: { status?: string; errors?: { code?: number; title?: string }[] }[];
       };
     }[];
   }[];
+}
+
+export type Outcome = 'entry' | 'command' | 'error' | 'unlinked' | 'unsupported';
+interface Result {
+  reply: string;
+  outcome: Outcome;
+  userId?: string;
+  transactionId?: string;
 }
 
 export const HELP = [
@@ -153,20 +162,35 @@ export class WhatsappService {
         if (change.field !== 'messages' || !change.value) continue;
         // Só o número configurado; status de entrega e outros eventos são ignorados.
         if (change.value.metadata?.phone_number_id !== this.config.WHATSAPP_PHONE_NUMBER_ID) continue;
+        // Falhas de entrega da Meta (ex.: 130497, número de teste dos EUA para celular do Brasil).
+        for (const st of change.value.statuses ?? []) {
+          if (st.status === 'failed') {
+            const err = st.errors?.[0];
+            this.log.warn(`entrega falhou: code=${err?.code ?? '?'} ${err?.title ?? ''}`.trim());
+          }
+        }
         for (const msg of change.value.messages ?? []) {
           if (!msg.id || !msg.from || !/^\d{8,15}$/.test(msg.from)) continue;
           if (!(await this.firstTime(msg.id))) continue;
-          let reply: string;
+          const body = msg.type === 'text' ? (msg.text?.body ?? '').slice(0, 500) : null;
+          let result: Result;
           try {
-            reply =
-              msg.type === 'text' && msg.text?.body
-                ? await this.reply(msg.from, msg.text.body.slice(0, 500))
-                : 'Por enquanto eu só entendo mensagens de texto. Ex.: *Combustível 100*';
+            result = body
+              ? await this.reply(msg.from, body)
+              : { reply: 'Por enquanto eu só entendo mensagens de texto. Ex.: *Combustível 100*', outcome: 'unsupported' };
           } catch (e) {
             this.log.error(`falha ao processar mensagem: ${(e as Error).message}`);
-            reply = 'Não consegui registrar agora. Tente de novo em instantes.';
+            result = { reply: 'Não consegui registrar agora. Tente de novo em instantes.', outcome: 'error' };
           }
-          await this.sender.send(msg.from, reply);
+          if (!result.userId) result.userId = (await this.prisma.client.whatsappLink.findUnique({ where: { phone: msg.from }, select: { userId: true } }))?.userId;
+          // Só guarda o texto de quem tem conta ligada: número desconhecido fica sem histórico.
+          await this.prisma.client.whatsappInbox.update({
+            where: { messageId: msg.id },
+            data: result.userId
+              ? { userId: result.userId, body: body ?? `[${msg.type ?? 'mensagem'}]`, outcome: result.outcome, reply: result.reply, transactionId: result.transactionId ?? null }
+              : { outcome: result.outcome },
+          });
+          await this.sender.send(msg.from, result.reply);
         }
       }
     }
@@ -174,23 +198,60 @@ export class WhatsappService {
 
   /** A Meta pode reenviar o mesmo evento: cada mensagem é processada uma única vez. */
   private async firstTime(messageId: string): Promise<boolean> {
+    // Histórico curto: 60 dias bastam para conferir e evitar reprocessamento.
+    await this.prisma.client.whatsappInbox.deleteMany({ where: { receivedAt: { lt: new Date(Date.now() - 60 * 86_400_000) } } });
     const inserted = await this.prisma.client.$executeRaw`
       INSERT INTO whatsapp_inbox (message_id) VALUES (${messageId}) ON CONFLICT DO NOTHING`;
     return inserted === 1;
   }
 
-  private async reply(phone: string, text: string): Promise<string> {
+  private async reply(phone: string, text: string): Promise<Result> {
     const cmd = detectCommand(text);
-    if (cmd.type === 'link') return this.link(phone, cmd.code);
+    if (cmd.type === 'link') {
+      const reply = await this.link(phone, cmd.code);
+      return { reply, outcome: reply.startsWith('✅') ? 'command' : 'error' };
+    }
 
     const link = await this.prisma.client.whatsappLink.findUnique({ where: { phone } });
     if (!link) {
-      return 'Este número ainda não está conectado ao FinFlow. No FinFlow, abra *WhatsApp* no menu, gere o código e mande aqui: *vincular 123456*.';
+      return {
+        reply: 'Este número ainda não está conectado ao FinFlow. No FinFlow, abra *WhatsApp* no menu, gere o código e mande aqui: *vincular 123456*.',
+        outcome: 'unlinked',
+      };
     }
-    if (cmd.type === 'help') return HELP;
-    if (cmd.type === 'undo') return this.undo(link);
-    if (cmd.type === 'balance') return this.balance(link.userId, link.workspaceId);
-    return this.entry(link, text);
+    const base = { userId: link.userId };
+    if (cmd.type === 'help') return { ...base, reply: HELP, outcome: 'command' };
+    if (cmd.type === 'undo') return { ...base, reply: await this.undo(link), outcome: 'command' };
+    if (cmd.type === 'balance') return { ...base, reply: await this.balance(link.userId, link.workspaceId), outcome: 'command' };
+    return { ...base, ...(await this.entry(link, text)) };
+  }
+
+  /** Últimas mensagens da pessoa, com o estado atual do lançamento criado. */
+  async history(userId: string) {
+    const rows = await this.prisma.client.whatsappInbox.findMany({
+      where: { userId },
+      orderBy: { receivedAt: 'desc' },
+      take: 30,
+      select: { messageId: true, receivedAt: true, body: true, outcome: true, reply: true, transactionId: true },
+    });
+    const ids = rows.flatMap((r) => (r.transactionId ? [r.transactionId] : []));
+    const txs = ids.length
+      ? await this.prisma.asUser(userId, (tx) =>
+          tx.transaction.findMany({ where: { id: { in: ids } }, select: { id: true, workspaceId: true, competenceDate: true, deletedAt: true } }),
+        )
+      : [];
+    const byId = new Map(txs.map((t) => [t.id, t]));
+    return rows.map((r) => {
+      const t = r.transactionId ? byId.get(r.transactionId) : undefined;
+      return {
+        id: r.messageId,
+        at: r.receivedAt,
+        body: r.body,
+        outcome: r.outcome,
+        reply: r.reply,
+        transaction: t ? { id: t.id, workspaceId: t.workspaceId, date: t.competenceDate.toISOString().slice(0, 10), deleted: t.deletedAt !== null } : null,
+      };
+    });
   }
 
   private async link(phone: string, code: string): Promise<string> {
@@ -242,7 +303,7 @@ export class WhatsappService {
   private async entry(
     link: { id: string; userId: string; workspaceId: string; accountId: string | null },
     text: string,
-  ): Promise<string> {
+  ): Promise<{ reply: string; outcome: Outcome; transactionId?: string }> {
     const ctx = await this.prisma.asUser(link.userId, async (tx) => {
       const ws = await requireWorkspace(tx, link.workspaceId);
       const [categories, accounts] = await Promise.all([
@@ -254,8 +315,8 @@ export class WhatsappService {
 
     const parsed = parseEntryMessage(text, ctx);
     if (!parsed.ok) {
-      if (parsed.reason === 'date_invalid') return 'Essa data não existe. Use, por exemplo, *05/12* ou *ontem*.';
-      return `Não encontrei o valor nessa mensagem.\n\n${HELP}`;
+      if (parsed.reason === 'date_invalid') return { reply: 'Essa data não existe. Use, por exemplo, *05/12* ou *ontem*.', outcome: 'error' };
+      return { reply: `Não encontrei o valor nessa mensagem.\n\n${HELP}`, outcome: 'error' };
     }
     const p: ParsedMessage = parsed.data;
     const account =
@@ -263,7 +324,7 @@ export class WhatsappService {
       ctx.accounts.find((a) => a.id === link.accountId) ??
       ctx.accounts.find((a) => a.type === 'checking') ??
       ctx.accounts[0];
-    if (!account) return 'Cadastre uma conta no FinFlow antes de lançar pelo WhatsApp.';
+    if (!account) return { reply: 'Cadastre uma conta no FinFlow antes de lançar pelo WhatsApp.', outcome: 'error' };
 
     const created = await this.transactions.create(
       link.userId,
@@ -286,12 +347,13 @@ export class WhatsappService {
 
     const isIncome = p.kind === 'income';
     const status = isIncome ? (p.paid ? 'recebida' : 'a receber') : p.paid ? 'paga' : 'a pagar';
-    return [
+    const reply = [
       `✅ ${isIncome ? 'Receita' : 'Despesa'} lançada`,
       `*${p.description}* · ${isIncome ? '' : '-'}${formatBRL(p.amount)}`,
       `${p.categoryName ?? 'Sem categoria'} · ${account.name} · ${shortDate(p.date, ctx.today)} · ${status}`,
       '',
       'Errou? Responda *desfazer*.',
     ].join('\n');
+    return { reply, outcome: 'entry', transactionId: created.id };
   }
 }

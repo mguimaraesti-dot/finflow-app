@@ -127,7 +127,7 @@ pela migration `20261128000000`. Só nome e cor: logotipos são marcas de tercei
 - Custo: mensagens recebidas são grátis; respostas usam a faixa gratuita de 1.000 mensagens de
   serviço por número por mês (regra da Meta desde 01/10/2026). Número de teste: até 5 destinatários.
 - Token: usar token de **usuário do sistema** (não expira). O temporário do painel vence em 24 h.
-- Versão da Graph API em `WHATSAPP_GRAPH_VERSION` (padrão v23.0); atualizar antes de ela ser desativada.
+- Versão da Graph API em `WHATSAPP_GRAPH_VERSION` (padrão v25.0); atualizar antes de ela ser desativada.
 
 ## 6. Pendências e dívidas conhecidas
 
