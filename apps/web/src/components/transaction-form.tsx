@@ -9,6 +9,9 @@ import { FormMessage, SubmitButton } from '@/components/ui';
 import { monthLabel } from '@/lib/format';
 import type { AccountSummary, CardSummary, Category, TransactionItem } from '@/lib/types';
 import { MoneyInput } from './money-input';
+import { AccountIcon, accountColor } from './account-icon';
+import { CategoryIcon, categoryStyle } from './category-icon';
+import { ChipSelect } from './chip-select';
 
 type Kind = 'expense' | 'income' | 'transfer';
 
@@ -53,6 +56,8 @@ export function TransactionForm({
   defaultCardId,
   defaultKind,
   defaultAccountId,
+  variant = 'page',
+  fixedKind = false,
 }: {
   workspaceId: string;
   accounts: AccountSummary[];
@@ -64,12 +69,17 @@ export function TransactionForm({
   defaultCardId?: string;
   defaultKind?: Kind;
   defaultAccountId?: string;
+  /** modal: sem cartão de fundo (a janela já é o cartão). */
+  variant?: 'page' | 'modal';
+  /** O tipo veio do botão "Novo" (despesa/receita/transferência): esconde a escolha de tipo. */
+  fixedKind?: boolean;
 }) {
   const editing = Boolean(existing);
   const [state, action] = useActionState(editing ? updateTransactionAction : createTransactionAction, null);
   const [kind, setKind] = useState<Kind>(existing?.kind === 'income' ? 'income' : existing ? 'expense' : (defaultKind ?? 'expense'));
   const [date, setDate] = useState(existing?.date ?? today);
-  const [paid, setPaid] = useState(true);
+  const [paid, setPaid] = useState(existing ? existing.status === 'paid' : true);
+  const [more, setMore] = useState(Boolean(existing?.notes));
   const [paidTouched, setPaidTouched] = useState(false);
   const [ignored, setIgnored] = useState(existing?.ignored ?? false);
   const [repeat, setRepeat] = useState<'none' | 'installment' | 'monthly'>('none');
@@ -108,15 +118,19 @@ export function TransactionForm({
   const isTransfer = kind === 'transfer';
 
   return (
-    <form action={action} className="flex flex-col gap-3 rounded-[25px] bg-surface p-4 md:p-6">
+    <form action={action} className={variant === 'modal' ? 'flex flex-col gap-4' : 'flex flex-col gap-4 rounded-[25px] bg-surface p-4 md:p-6'}>
       <input type="hidden" name="workspaceId" value={workspaceId} />
       <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
       {existing ? <input type="hidden" name="id" value={existing.id} /> : null}
       <input type="hidden" name="kind" value={kind} />
       <input type="hidden" name="method" value={onCard ? 'card' : 'account'} />
 
+      {existing ? <input type="hidden" name="wasPaid" value={existing.status === 'paid' ? '1' : '0'} /> : null}
+      <div className={`flex flex-col gap-4 md:flex-row md:gap-12 ${variant === 'modal' ? '' : ''}`}>
+      <div className={`flex min-w-0 flex-col gap-3 ${variant === 'modal' ? 'md:w-[520px]' : 'md:flex-1'}`}>
       {!editing ? (
         <div className="flex flex-col gap-2">
+          {fixedKind ? null : (
           <div role="group" aria-label="Tipo" className="grid grid-cols-3 gap-[3px] rounded-[8px] bg-surface-2 p-[3px]">
             {(['expense', 'income', 'transfer'] as const).map((k) => (
               <button
@@ -130,6 +144,7 @@ export function TransactionForm({
               </button>
             ))}
           </div>
+          )}
           {kind === 'expense' && cards.length > 0 ? (
             <div role="group" aria-label="Pagar com" className="flex gap-2">
               {(['account', 'card'] as const).map((m) => (
@@ -140,15 +155,15 @@ export function TransactionForm({
             </div>
           ) : null}
         </div>
-      ) : (
+      ) : variant === 'modal' ? null : (
         <p className={`text-[13px] font-semibold ${kind === 'expense' ? 'text-expense' : 'text-income'}`}>{kind === 'expense' ? 'Despesa' : 'Receita'}</p>
       )}
 
-      <MoneyInput key={resetKey} name="amount" defaultCents={existing?.amount ?? 0} tone={kind === 'transfer' ? 'ink' : kind} error={f.amount} autoFocus={!editing} />
+      <MoneyInput key={resetKey} name="amount" size="row" defaultCents={existing?.amount ?? 0} tone={kind === 'transfer' ? 'ink' : kind} error={f.amount} autoFocus={!editing} />
       <FormMessage state={state} />
 
       <div className="flex flex-col">
-        {!editing && !onCard ? (
+        {!onCard && !(editing && isTransfer) ? (
           <Row icon={CheckCircle2} label="Situação">
             <Switch name="paid" checked={paid} label={paidWord} onChange={(v) => { setPaid(v); setPaidTouched(true); }} />
           </Row>
@@ -208,12 +223,16 @@ export function TransactionForm({
 
         {isTransfer ? null : (
         <Row icon={Tag} label="Categoria">
-          <select key={kind} name="categoryId" defaultValue={existing?.category?.id ?? ''} aria-label="Categoria" className={fieldCls}>
-            <option value="">Sem categoria</option>
-            {cats.map((c) => (
-              <option key={c.id} value={c.id}>{c.name}</option>
-            ))}
-          </select>
+          <ChipSelect
+            key={kind}
+            name="categoryId"
+            label="Categoria"
+            defaultValue={existing?.category?.id ?? ''}
+            options={[
+              { value: '', label: 'Sem categoria', icon: <CategoryIcon category={null} size={28} /> },
+              ...cats.map((c) => ({ value: c.id, label: c.name, icon: <CategoryIcon category={c} size={28} />, color: categoryStyle(c).color })),
+            ]}
+          />
         </Row>
         )}
 
@@ -240,11 +259,12 @@ export function TransactionForm({
           </>
         ) : (
           <Row icon={Landmark} label="Conta">
-            <select name="accountId" defaultValue={existing?.account?.id ?? (accounts.some((a) => a.id === defaultAccountId) ? defaultAccountId : accounts[0]?.id)} aria-label="Conta" className={fieldCls}>
-              {accounts.map((a) => (
-                <option key={a.id} value={a.id}>{a.name}</option>
-              ))}
-            </select>
+            <ChipSelect
+              name="accountId"
+              label="Conta"
+              defaultValue={existing?.account?.id ?? (accounts.some((a) => a.id === defaultAccountId) ? defaultAccountId : accounts[0]?.id)}
+              options={accounts.map((a) => ({ value: a.id, label: a.name, icon: <AccountIcon account={a} size={28} />, color: a.institution?.color ?? accountColor(a) }))}
+            />
           </Row>
         )}
 
@@ -255,10 +275,12 @@ export function TransactionForm({
         ) : null}
       </div>
 
-      <details className="group" open={editing && Boolean(existing?.notes)}>
-        <summary className="flex h-11 cursor-pointer list-none items-center justify-end gap-1 text-[13px] font-semibold text-brand">
-          Mais detalhes <span className="transition-transform group-open:rotate-90" aria-hidden>›</span>
-        </summary>
+      <button type="button" onClick={() => setMore((m) => !m)} aria-expanded={more} className="flex h-11 items-center justify-end gap-1 text-[15px] font-semibold">
+        {more ? 'Menos detalhes' : 'Mais detalhes'} <span aria-hidden>{more ? '‹' : '›'}</span>
+      </button>
+      </div>
+      {more ? (
+      <div className={`flex min-w-0 flex-col ${variant === 'modal' ? 'md:w-[520px]' : 'md:flex-1'}`}>
         <div className="flex flex-col">
           {!editing && !onCard && !isTransfer ? (
             <Row icon={Repeat} label="Repetir">
@@ -293,14 +315,16 @@ export function TransactionForm({
             <textarea key={resetKey} name="notes" defaultValue={existing?.notes ?? ''} maxLength={500} rows={2} placeholder="Observação" aria-label="Observação" className="w-full resize-none bg-transparent py-3 text-[15px] outline-none placeholder:text-ink-3" />
           </Row>
         </div>
-      </details>
+      </div>
+      ) : null}
+      </div>
 
       <div className="flex flex-col-reverse gap-2 md:flex-row md:justify-end">
-        <Link href={cancelHref} className="grid h-12 place-items-center rounded-full px-4 text-[15px] font-semibold text-brand">Cancelar</Link>
+        <Link href={cancelHref} scroll={false} className="grid h-12 place-items-center rounded-full px-5 text-[14px] font-semibold uppercase tracking-[0.4px] text-brand-strong">Cancelar</Link>
         {!editing ? (
-          <button name="again" value="1" className="h-12 rounded-full border border-border px-4 text-[15px] font-semibold text-brand">Salvar e criar novo</button>
+          <button name="again" value="1" className="h-12 rounded-full px-5 text-[14px] font-semibold uppercase tracking-[0.4px] text-brand-strong hover:bg-brand-tint">Salvar e criar nova</button>
         ) : null}
-        <SubmitButton>{editing ? 'Salvar alterações' : 'Salvar'}</SubmitButton>
+        <SubmitButton className="md:min-w-[175px]">{editing ? 'Salvar' : 'Salvar'}</SubmitButton>
       </div>
     </form>
   );

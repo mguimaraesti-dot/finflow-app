@@ -19,11 +19,13 @@ import {
   X,
 } from 'lucide-react';
 import { formatBRL, isValidMonth, shiftMonth, todayIn } from '@finflow/shared';
-import { restoreTransactionsAction, togglePaidAction } from '@/app/transaction-actions';
+import { deleteTransactionAction, restoreTransactionsAction, togglePaidAction } from '@/app/transaction-actions';
+import { Modal } from '@/components/modal';
+import { TransactionForm } from '@/components/transaction-form';
 import { AppShell } from '@/components/app-shell';
 import { CategoryIcon, type IconSpecial } from '@/components/category-icon';
 import { TransactionsTable, type Row } from '@/components/transactions-table';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { dayLabel, monthLabel } from '@/lib/format';
 import { getContext } from '@/lib/session';
 import type { AccountSummary, CardSummary, Category, TransactionItem, TransactionList } from '@/lib/types';
@@ -65,12 +67,12 @@ function matches(i: TransactionItem, f: Filters, meId: string) {
   return typeOk && textOk && accountOk && categoryOk && statusOk && (!f.mine || i.createdBy.id === meId);
 }
 
-function itemHref(t: TransactionItem, month: string) {
+function itemHref(t: TransactionItem, month: string, editHref?: (id: string) => string) {
   if (t.kind === 'adjustment' && t.account) return `/contas/${t.account.id}`;
   if (t.card && t.invoice) return `/cartoes/compras/${t.id}?fatura=${t.invoice.month}`;
   if (t.transfer) return `/transferencias/${t.transfer.id}?mes=${month}`;
   if (t.kind === 'invoice_payment' && t.invoice) return `/cartoes/${t.invoice.cardId}?mes=${t.invoice.month}`;
-  return `/lancamentos/${t.id}?mes=${month}`;
+  return editHref ? editHref(t.id) : `/lancamentos/${t.id}?mes=${month}`;
 }
 
 function special(t: TransactionItem): IconSpecial | undefined {
@@ -85,12 +87,12 @@ const categoryLabel = (t: TransactionItem) =>
 const accountLabel = (t: TransactionItem) =>
   t.transfer ? `${t.account?.name ?? ''} → ${t.transfer.to?.name ?? ''}` : t.card ? `${t.card.name} (cartão)` : (t.account?.name ?? '');
 
-function toRow(t: TransactionItem, month: string, today: string): Row {
+function toRow(t: TransactionItem, month: string, today: string, editHref?: (id: string) => string): Row {
   const movement = isAccountMovement(t);
   const late = t.status === 'pending' && t.date < today;
   return {
     id: t.id,
-    href: itemHref(t, month),
+    href: itemHref(t, month, editHref),
     date: t.date,
     title: title(t),
     note: t.ignored ? 'Ignorado nos totais' : t.series?.type === 'recurring' ? 'Todo mês' : null,
@@ -166,7 +168,22 @@ const field = 'h-11 w-full rounded-[12px] border border-border bg-surface px-3 t
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ mes?: string; filtro?: string; meus?: string; desfazer?: string; q?: string; conta?: string; categoria?: string; situacao?: string }>;
+  searchParams: Promise<{
+    mes?: string;
+    filtro?: string;
+    meus?: string;
+    desfazer?: string;
+    q?: string;
+    conta?: string;
+    categoria?: string;
+    situacao?: string;
+    /** janela de novo lançamento: despesa | receita | transferencia | cartao */
+    novo?: string;
+    nconta?: string;
+    ncartao?: string;
+    /** janela de edição */
+    editar?: string;
+  }>;
 }) {
   const sp = await searchParams;
   const today = todayIn('America/Sao_Paulo');
@@ -217,7 +234,21 @@ export default async function Page({
       dayFooter[d] = { label: d > today ? 'Saldo previsto do final do dia' : 'Saldo do final do dia', value: eod[d] ?? 0 };
     }
   }
-  const rows = items.map((t) => toRow(t, month, today));
+  const editHref = (id: string) => qs({ editar: id });
+  const rows = items.map((t) => toRow(t, month, today, editHref));
+
+  // Janelas de lançamento (novo / editar) sobre a lista
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const newKind = canWrite && sp.novo && ['despesa', 'receita', 'transferencia', 'cartao'].includes(sp.novo) ? sp.novo : null;
+  const editId = canWrite && sp.editar && UUID.test(sp.editar) ? sp.editar : null;
+  let editing: TransactionItem | null = null;
+  if (editId) {
+    try {
+      editing = await api<TransactionItem>(`/workspaces/${ws}/transactions/${editId}`, { returnTo: here });
+    } catch (e) {
+      if (!(e instanceof ApiError)) throw e;
+    }
+  }
   const days = new Map<string, TransactionItem[]>();
   for (const item of items) days.set(item.date, [...(days.get(item.date) ?? []), item]);
   const typeLabel = TYPES.find(([k]) => k === f.type)![1];
@@ -246,11 +277,11 @@ export default async function Page({
           ];
   const newButton =
     f.type === 'receitas'
-      ? { label: 'Nova receita', href: '/lancamentos/novo?tipo=receita' }
+      ? { label: 'Nova receita', href: qs({ novo: 'receita' }) }
       : f.type === 'despesas'
-        ? { label: 'Nova despesa', href: `/lancamentos/novo?mes=${month}` }
+        ? { label: 'Nova despesa', href: qs({ novo: 'despesa' }) }
         : f.type === 'transferencias'
-          ? { label: 'Nova transferência', href: '/lancamentos/novo?tipo=transferencia' }
+          ? { label: 'Nova transferência', href: qs({ novo: 'transferencia' }) }
           : null;
   const emptyText = 'Nenhum resultado';
 
@@ -364,9 +395,9 @@ export default async function Page({
             <div className="absolute right-0 z-30 mt-2 w-60 overflow-hidden rounded-[20px] border border-border bg-surface py-2 shadow-xl">
               {canWrite ? (
                 <>
-                  <Link href={`/lancamentos/novo?mes=${month}`} className="block px-5 py-2.5 text-[15px] hover:bg-surface-2">Nova despesa</Link>
-                  <Link href="/lancamentos/novo?tipo=receita" className="block px-5 py-2.5 text-[15px] hover:bg-surface-2">Nova receita</Link>
-                  <Link href="/lancamentos/novo?tipo=transferencia" className="block px-5 py-2.5 text-[15px] hover:bg-surface-2">Nova transferência</Link>
+                  <Link href={qs({ novo: 'despesa' })} scroll={false} className="block px-5 py-2.5 text-[15px] hover:bg-surface-2">Nova despesa</Link>
+                  <Link href={qs({ novo: 'receita' })} scroll={false} className="block px-5 py-2.5 text-[15px] hover:bg-surface-2">Nova receita</Link>
+                  <Link href={qs({ novo: 'transferencia' })} scroll={false} className="block px-5 py-2.5 text-[15px] hover:bg-surface-2">Nova transferência</Link>
                 </>
               ) : null}
               <Link href="/a-pagar" className="block px-5 py-2.5 text-[15px] hover:bg-surface-2">Contas a pagar e receber</Link>
@@ -433,7 +464,7 @@ export default async function Page({
               {canWrite && data.items.length === 0 ? (
                 <>
                   {' '}
-                  <Link href={`/lancamentos/novo?mes=${month}`} className="font-semibold text-brand">Lançar agora</Link>
+                  <Link href={qs({ novo: 'despesa' })} scroll={false} className="font-semibold text-brand">Lançar agora</Link>
                 </>
               ) : null}
             </p>
@@ -443,7 +474,7 @@ export default async function Page({
                 <h2 className="px-2 pb-1.5 text-[12px] font-semibold uppercase tracking-[0.4px] text-ink-2">{dayLabel(date, today)}</h2>
                 <ul className="overflow-hidden rounded-[18px] bg-surface-2/40">
                   {list.map((t) => {
-                    const r = toRow(t, month, today);
+                    const r = toRow(t, month, today, editHref);
                     return (
                       <li key={t.id} className="flex items-center gap-3 border-t border-border px-3 py-3 first:border-t-0">
                         <Link href={r.href} className="flex min-w-0 flex-1 items-center gap-3">
@@ -474,6 +505,67 @@ export default async function Page({
           )}
         </div>
       </section>
+
+      {newKind ? (
+        <Modal
+          title={newKind === 'receita' ? 'Nova receita' : newKind === 'transferencia' ? 'Nova transferência' : newKind === 'cartao' ? 'Nova despesa no cartão' : 'Nova despesa'}
+          closeHref={qs({ novo: '', nconta: '', ncartao: '' })}
+          fit
+          accent={newKind === 'receita' ? 'income' : newKind === 'transferencia' ? 'transfer' : 'expense'}
+        >
+          <TransactionForm
+            variant="modal"
+            fixedKind
+            workspaceId={ws}
+            accounts={accounts}
+            categories={categories}
+            cards={cards}
+            today={today}
+            defaultKind={newKind === 'receita' ? 'income' : newKind === 'transferencia' ? 'transfer' : 'expense'}
+            defaultCardId={newKind === 'cartao' ? (sp.ncartao && UUID.test(sp.ncartao) ? sp.ncartao : cards[0]?.id) : undefined}
+            defaultAccountId={sp.nconta}
+            cancelHref={qs({ novo: '', nconta: '', ncartao: '' })}
+          />
+        </Modal>
+      ) : null}
+
+      {editing ? (
+        <Modal title={editing.kind === 'income' ? 'Editar receita' : 'Editar despesa'} closeHref={qs({ editar: '' })} fit accent={editing.kind === 'income' ? 'income' : 'expense'}>
+          <TransactionForm
+            variant="modal"
+            workspaceId={ws}
+            accounts={accounts}
+            categories={categories}
+            today={today}
+            existing={editing}
+            cancelHref={qs({ editar: '' })}
+          />
+          <div id="excluir" className="mt-6 flex flex-wrap items-center gap-2 border-t border-border pt-4">
+            <span className="mr-auto text-[13px] text-ink-2">
+              Lançado por {editing.createdBy.name}
+              {editing.series ? (editing.series.type === 'installment' ? ` · parcela ${editing.series.number} de ${editing.series.total}` : ' · repete todo mês') : ''}
+            </span>
+            <form action={deleteTransactionAction}>
+              <input type="hidden" name="workspaceId" value={ws} />
+              <input type="hidden" name="id" value={editing.id} />
+              <input type="hidden" name="month" value={month} />
+              <input type="hidden" name="scope" value="this" />
+              <button className="h-10 rounded-full px-4 text-[13px] font-semibold uppercase tracking-[0.4px] text-expense hover:bg-expense-tint">
+                {editing.series ? 'Excluir só este' : 'Excluir'}
+              </button>
+            </form>
+            {editing.series ? (
+              <form action={deleteTransactionAction}>
+                <input type="hidden" name="workspaceId" value={ws} />
+                <input type="hidden" name="id" value={editing.id} />
+                <input type="hidden" name="month" value={month} />
+                <input type="hidden" name="scope" value="future" />
+                <button className="h-10 rounded-full px-4 text-[13px] font-semibold uppercase tracking-[0.4px] text-expense hover:bg-expense-tint">Este e os próximos</button>
+              </form>
+            ) : null}
+          </div>
+        </Modal>
+      ) : null}
     </AppShell>
   );
 }

@@ -151,3 +151,13 @@ export async function setThemeAction(form: FormData) {
     jar.delete('ff_theme');
   }
 }
+
+/** Barra lateral do computador: aberta (com nomes) ou recolhida (só ícones). */
+export async function setNavAction(form: FormData) {
+  const jar = await cookies();
+  if (form.get('nav') === 'rail') {
+    jar.set('ff_nav', 'rail', { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 365 * 86400, secure: process.env.NODE_ENV === 'production' });
+  } else {
+    jar.delete('ff_nav');
+  }
+}

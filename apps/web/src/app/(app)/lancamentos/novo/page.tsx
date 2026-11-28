@@ -1,38 +1,17 @@
-import type { Metadata } from 'next';
-import { isValidMonth, todayIn } from '@finflow/shared';
-import { AppShell } from '@/components/app-shell';
-import { TransactionForm } from '@/components/transaction-form';
-import { api } from '@/lib/api';
-import { getContext } from '@/lib/session';
-import type { AccountSummary, CardSummary, Category } from '@/lib/types';
+import { redirect } from 'next/navigation';
 
-export const metadata: Metadata = { title: 'Novo lançamento' };
-
+/** O novo lançamento abre em janela sobre a lista de transações. */
 export default async function Page({ searchParams }: { searchParams: Promise<{ mes?: string; cartao?: string; tipo?: string; conta?: string }> }) {
   const sp = await searchParams;
-  const here = '/lancamentos/novo';
-  const ctx = await getContext(here);
-  const [accounts, categories, cards] = await Promise.all([
-    api<AccountSummary[]>(`/workspaces/${ctx.active.id}/accounts`, { returnTo: here }),
-    api<Category[]>(`/workspaces/${ctx.active.id}/categories`, { returnTo: here }),
-    api<CardSummary[]>(`/workspaces/${ctx.active.id}/cards`, { returnTo: here }),
-  ]);
-  const month = sp.mes && isValidMonth(sp.mes) ? sp.mes : '';
-  const cartao = sp.cartao && /^[0-9a-f-]{36}$/i.test(sp.cartao) ? sp.cartao : undefined;
-  return (
-    <AppShell {...ctx} current="/lancamentos">
-      <h1 className="text-[20px] font-semibold">Novo lançamento <span className="text-[13px] font-normal text-ink-2">no espaço {ctx.active.name}</span></h1>
-      <TransactionForm
-        workspaceId={ctx.active.id}
-        accounts={accounts}
-        categories={categories}
-        today={todayIn('America/Sao_Paulo')}
-        cards={cards}
-        defaultCardId={cartao}
-        defaultAccountId={sp.conta}
-        defaultKind={sp.tipo === 'transferencia' ? 'transfer' : sp.tipo === 'receita' ? 'income' : 'expense'}
-        cancelHref={cartao ? `/cartoes/${cartao}` : `/lancamentos${month ? `?mes=${month}` : ''}`}
-      />
-    </AppShell>
-  );
+  const p = new URLSearchParams();
+  if (sp.mes && /^\d{4}-\d{2}$/.test(sp.mes)) p.set('mes', sp.mes);
+  const uuid = (v?: string) => (v && /^[0-9a-f-]{36}$/i.test(v) ? v : undefined);
+  if (uuid(sp.cartao)) {
+    p.set('novo', 'cartao');
+    p.set('ncartao', sp.cartao!);
+  } else {
+    p.set('novo', sp.tipo === 'transferencia' ? 'transferencia' : sp.tipo === 'receita' ? 'receita' : 'despesa');
+  }
+  if (uuid(sp.conta)) p.set('nconta', sp.conta!);
+  redirect(`/lancamentos?${p.toString()}`);
 }

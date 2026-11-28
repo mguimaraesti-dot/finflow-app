@@ -102,11 +102,19 @@ export async function updateTransactionAction(_: FormState, form: FormData): Pro
   if (!parsed.success) return fieldErrors(parsed.error);
   try {
     await api(`/workspaces/${workspaceId}/transactions/${id}`, { method: 'PATCH', body: parsed.data });
+    // A chave "Foi paga" da edição: só chama a API se a situação mudou.
+    if (form.has('wasPaid')) {
+      const paid = form.get('paid') === 'on';
+      if (paid !== (form.get('wasPaid') === '1')) {
+        await api(`/workspaces/${workspaceId}/transactions/${id}/${paid ? 'pay' : 'unpay'}`, { method: 'POST', body: {} });
+      }
+    }
   } catch (e) {
     return apiFailure(e);
   }
   revalidatePath('/lancamentos');
   revalidatePath('/inicio');
+  revalidatePath('/a-pagar');
   redirect(`/lancamentos?mes=${monthOf(parsed.data.date) ?? ''}`);
 }
 
