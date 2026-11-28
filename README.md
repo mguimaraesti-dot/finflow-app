@@ -4,7 +4,7 @@ Gerenciador financeiro pessoal para uma pessoa sozinha ou para um casal. Cada pe
 espaço **Pessoal**, só dela, e pode criar um espaço **Casal** e convidar a outra pessoa.
 
 > Status: Fase 4 (MVP) — contas, lançamentos, cartões e faturas, transferências e contas a pagar
-> e receber publicados; login com Google em andamento. Situação completa e próximos passos em
+> e receber e login com Google publicados. Situação completa e próximos passos em
 > [docs/handover.md](docs/handover.md).
 
 ## Estrutura

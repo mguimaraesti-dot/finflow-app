@@ -67,7 +67,7 @@ Pontos que sustentam tudo:
 
 Testes: 42 em `shared` e 53 na API (integração contra Postgres real), todos passando.
 
-## 5. Em andamento: login com Google (Supabase Auth)
+## 5. Login com Google (Supabase Auth) — em produção desde 28/11/2026
 
 Decisão: o Supabase só **confirma a identidade** do Google; quem entra recebe os tokens do
 próprio FinFlow, então RLS, espaços e auditoria não mudam. Pedido do dono no lugar de e-mail de
@@ -86,9 +86,10 @@ em `app/auth/callback/route.ts` (troca o código, valida na API, grava a sessão
 a do Supabase). O botão só aparece com `GOOGLE_LOGIN=on` na Web.
 
 **Variáveis já na Vercel:** `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` (API e Web, chave pública) e
-`SITE_URL` (Web). Falta só `GOOGLE_LOGIN=on` na Web, depois da configuração abaixo.
+`SITE_URL` (Web) e `GOOGLE_LOGIN=on` (Web).
 
-**Configuração que só o dono pode fazer (envolve segredo do Google):**
+**Configuração feita pelo dono (o segredo do Google fica só no Google Cloud e no Supabase).** O provedor
+Email do Supabase foi desligado: o FinFlow não usa o cadastro do Supabase. Para refazer:
 1. Google Cloud → APIs e serviços → Credenciais → ID do cliente OAuth (Aplicativo da Web).
    URI de redirecionamento autorizado: `https://ujhlhbwqqwhthsexypto.supabase.co/auth/v1/callback`.
 2. Supabase → Authentication → Sign In / Providers → Google: ativar e colar Client ID e Secret.
@@ -102,7 +103,7 @@ a do Supabase). O botão só aparece com `GOOGLE_LOGIN=on` na Web.
 - Estorno no cartão existe na API, sem botão na tela.
 - Assinatura recorrente no cartão ainda não existe.
 - Limite de tentativas de login é por instância serverless (sem Redis).
-- "Esqueci a senha" não envia e-mail (sem provedor) — será substituído pelo login com Google.
+- "Esqueci a senha" não envia e-mail (sem provedor); a tela orienta a entrar com o Google.
 - Descartados pelo dono por ora: janela de lançamento e tabela com colunas no computador,
   converter lançamento em transferência, e-mail de recuperação, verificação em duas etapas.
 
@@ -113,7 +114,7 @@ a do Supabase). O botão só aparece com `GOOGLE_LOGIN=on` na Web.
 | 1. Análise (matriz Mobills, MVP, arquitetura, modelo de dados, navegação) | Concluída |
 | 2. Design System e protótipos mobile | Concluída |
 | 3. Fundação técnica e publicação | Concluída |
-| 4. MVP | Funcionalidades principais prontas; login com Google aguardando configuração do provedor |
+| 4. MVP | Concluída, incluindo login com Google |
 | 5. App mobile (mesma API) | Não iniciada |
 
 ## 8. Como trabalhar no repositório
