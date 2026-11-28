@@ -128,6 +128,19 @@ pela migration `20261128000000`. Só nome e cor: logotipos são marcas de tercei
   serviço por número por mês (regra da Meta desde 01/10/2026). Número de teste: até 5 destinatários.
 - Token: usar token de **usuário do sistema** (não expira). O temporário do painel vence em 24 h.
 - Versão da Graph API em `WHATSAPP_GRAPH_VERSION` (padrão v25.0); atualizar antes de ela ser desativada.
+- **Em produção desde 28/11/2026** com o número de teste +1 555 191 7086 (app Meta "FinFlow Finance",
+  portfólio "FinFlow Finance", WABA 1171870722195669, número 1439513599249440).
+- Lições da configuração:
+  - O app precisa estar **publicado** na Meta; sem isso só chegam webhooks de teste do painel.
+  - A tela de teste da Etapa 1 inscreve só o app de teste da Meta na WABA. O botão
+    "Verificar ligação com a Meta" (página WhatsApp, `POST /me/whatsapp/meta-check`) inscreve o
+    FinFlow (`subscribed_apps`); precisa de `WHATSAPP_BUSINESS_ACCOUNT_ID`.
+  - O número de teste é dos EUA e a Meta bloqueia envio para celulares +55 (erro 130497): as
+    mensagens recebidas viram lançamentos, mas a confirmação não chega. A página WhatsApp mostra
+    "Recebidos pelo WhatsApp". Para ter resposta: número brasileiro próprio (Etapa 2 da Meta) e trocar
+    `WHATSAPP_PHONE_NUMBER_ID`/`WHATSAPP_DISPLAY_NUMBER`/`WHATSAPP_BUSINESS_ACCOUNT_ID`.
+  - Política de privacidade pública em `/privacidade` (exigida para publicar o app).
+  - A API registra no log verificações e webhooks recusados (motivo, sem expor segredos).
 
 ## 6. Pendências e dívidas conhecidas
 
