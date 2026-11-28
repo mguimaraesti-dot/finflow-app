@@ -145,6 +145,9 @@ pela migration `20261128000000`. Só nome e cor: logotipos são marcas de tercei
   transcritas pela Groq (Whisper, `GROQ_API_KEY`, plano gratuito, `language=pt`). Valores falados por
   extenso viram dígitos (`spokenNumbersToDigits`) e o texto segue o mesmo caminho de uma mensagem
   digitada. Só o texto fica guardado (com 🎤 no histórico). Sem a chave, o áudio recebe pedido de texto.
+  Funcionando em produção desde 28/11/2026. A mídia vem de `lookaside.fbsbx.com` (lista de hosts da
+  Meta em `whatsapp.sender.ts`). Erro 401/190 da Meta = token vencido: usar sempre o token do usuário do
+  sistema "finflow-api" com expiração "Nunca".
 
 ## 6. Pendências e dívidas conhecidas
 
