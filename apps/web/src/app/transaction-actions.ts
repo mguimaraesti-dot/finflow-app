@@ -140,3 +140,44 @@ export async function restoreTransactionsAction(form: FormData) {
   revalidatePath('/inicio');
   redirect(`/lancamentos?mes=${month}`);
 }
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const idsFrom = (form: FormData) => form.getAll('ids').map(String).filter((v) => UUID.test(v)).slice(0, 200);
+
+/** Ações em lote da lista: marcar como pago/recebido ou pendente. */
+export async function bulkPaidAction(form: FormData) {
+  const workspaceId = str(form, 'workspaceId') ?? '';
+  const paid = form.get('paid') === '1';
+  for (const id of idsFrom(form)) {
+    try {
+      await api(`/workspaces/${workspaceId}/transactions/${id}/${paid ? 'pay' : 'unpay'}`, { method: 'POST', body: {} });
+    } catch (e) {
+      // Já estava na situação pedida, ou não é um lançamento de conta: segue com os outros.
+      if (!(e instanceof ApiError)) throw e;
+      console.error('[bulk] pay/unpay', id, e.status, e.body.error);
+    }
+  }
+  revalidatePath('/a-pagar');
+  revalidatePath('/lancamentos');
+  revalidatePath('/inicio');
+}
+
+/** Exclui só os lançamentos selecionados (nunca a série inteira); dá para desfazer. */
+export async function bulkDeleteAction(form: FormData) {
+  const workspaceId = str(form, 'workspaceId') ?? '';
+  const month = str(form, 'month') ?? '';
+  const removed: string[] = [];
+  for (const id of idsFrom(form)) {
+    try {
+      const res = await api<{ ids: string[] }>(`/workspaces/${workspaceId}/transactions/${id}?scope=this`, { method: 'DELETE' });
+      removed.push(...res.ids);
+    } catch (e) {
+      if (!(e instanceof ApiError)) throw e;
+      console.error('[bulk] delete', id, e.status, e.body.error);
+    }
+  }
+  revalidatePath('/lancamentos');
+  revalidatePath('/inicio');
+  revalidatePath('/a-pagar');
+  redirect(`/lancamentos?mes=${/^\d{4}-\d{2}$/.test(month) ? month : ''}${removed.length ? `&desfazer=${removed.join(',')}` : ''}`);
+}

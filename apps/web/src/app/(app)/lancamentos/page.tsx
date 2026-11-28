@@ -1,41 +1,67 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, Clock, EllipsisVertical, Pencil, Scale, Trash2 } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  CircleAlert,
+  CircleCheck,
+  Clock,
+  EllipsisVertical,
+  Filter,
+  Landmark,
+  Scale,
+  Search,
+  X,
+} from 'lucide-react';
 import { formatBRL, isValidMonth, shiftMonth, todayIn } from '@finflow/shared';
 import { restoreTransactionsAction, togglePaidAction } from '@/app/transaction-actions';
 import { AppShell } from '@/components/app-shell';
 import { CategoryIcon, type IconSpecial } from '@/components/category-icon';
+import { TransactionsTable, type Row } from '@/components/transactions-table';
 import { api } from '@/lib/api';
 import { dayLabel, monthLabel } from '@/lib/format';
 import { getContext } from '@/lib/session';
-import type { TransactionItem, TransactionList } from '@/lib/types';
+import type { AccountSummary, CardSummary, Category, TransactionItem, TransactionList } from '@/lib/types';
 
-export const metadata: Metadata = { title: 'Lançamentos' };
+export const metadata: Metadata = { title: 'Transações' };
 
-const FILTERS = [
-  ['todos', 'Todos'],
+const TYPES = [
+  ['todos', 'Todas'],
   ['despesas', 'Despesas'],
   ['receitas', 'Receitas'],
+  ['transferencias', 'Transferências'],
   ['pendentes', 'Pendentes'],
 ] as const;
+type TypeKey = (typeof TYPES)[number][0];
 
-type Filter = (typeof FILTERS)[number][0];
-
-function applyFilter(items: TransactionItem[], filter: Filter, meId: string, mine: boolean) {
-  return items.filter(
-    (i) =>
-      (filter === 'todos' ||
-        (filter === 'despesas' && i.kind === 'expense') ||
-        (filter === 'receitas' && i.kind === 'income') ||
-        (filter === 'pendentes' && i.status === 'pending' && !i.card && (i.kind === 'income' || i.kind === 'expense'))) &&
-      (!mine || i.createdBy.id === meId),
-  );
+interface Filters {
+  type: TypeKey;
+  q: string;
+  account: string;
+  category: string;
+  status: '' | 'pago' | 'pendente';
+  mine: boolean;
 }
 
-const daySpent = (list: TransactionItem[]) => list.filter((t) => t.kind === 'expense' && !t.ignored).reduce((s, t) => s + t.amount, 0);
+const isAccountMovement = (i: TransactionItem) => !i.card && (i.kind === 'income' || i.kind === 'expense');
 
-const pendingTotal = (list: TransactionItem[]) =>
-  list.filter((t) => t.kind === 'expense' && t.status === 'pending' && !t.card && !t.ignored).reduce((s, t) => s + t.amount, 0);
+function matches(i: TransactionItem, f: Filters, meId: string) {
+  const typeOk =
+    f.type === 'todos' ||
+    (f.type === 'despesas' && i.kind === 'expense') ||
+    (f.type === 'receitas' && i.kind === 'income') ||
+    (f.type === 'transferencias' && Boolean(i.transfer)) ||
+    (f.type === 'pendentes' && i.status === 'pending' && isAccountMovement(i));
+  const q = f.q.toLocaleLowerCase('pt-BR');
+  const textOk = !q || i.description.toLocaleLowerCase('pt-BR').includes(q) || (i.notes ?? '').toLocaleLowerCase('pt-BR').includes(q);
+  const accountOk = !f.account || i.account?.id === f.account || i.card?.id === f.account || i.transfer?.to?.id === f.account;
+  const categoryOk = !f.category || i.category?.id === f.category;
+  const statusOk = !f.status || (isAccountMovement(i) && (f.status === 'pago' ? i.status === 'paid' : i.status === 'pending'));
+  return typeOk && textOk && accountOk && categoryOk && statusOk && (!f.mine || i.createdBy.id === meId);
+}
 
 function itemHref(t: TransactionItem, month: string) {
   if (t.card && t.invoice) return `/cartoes/compras/${t.id}?fatura=${t.invoice.month}`;
@@ -44,7 +70,6 @@ function itemHref(t: TransactionItem, month: string) {
   return `/lancamentos/${t.id}?mes=${month}`;
 }
 
-
 function special(t: TransactionItem): IconSpecial | undefined {
   if (t.transfer) return 'transfer';
   if (t.kind === 'invoice_payment') return 'invoice';
@@ -52,290 +77,361 @@ function special(t: TransactionItem): IconSpecial | undefined {
 }
 
 const title = (t: TransactionItem) => `${t.description}${t.series?.type === 'installment' ? ` ${t.series.number}/${t.series.total}` : ''}`;
-
 const categoryLabel = (t: TransactionItem) =>
   t.transfer ? 'Transferência' : t.kind === 'invoice_payment' ? 'Pagamento de fatura' : (t.category?.name ?? 'Sem categoria');
-
 const accountLabel = (t: TransactionItem) =>
   t.transfer ? `${t.account?.name ?? ''} → ${t.transfer.to?.name ?? ''}` : t.card ? `${t.card.name} (cartão)` : (t.account?.name ?? '');
 
-function subtitle(t: TransactionItem, shared: boolean) {
-  return [t.ignored ? 'Ignorado' : categoryLabel(t), accountLabel(t), shared ? t.createdBy.name.split(' ')[0] : null, t.series?.type === 'recurring' ? 'Todo mês' : null]
-    .filter(Boolean)
-    .join(' · ');
+function toRow(t: TransactionItem, month: string, today: string): Row {
+  const movement = isAccountMovement(t);
+  const late = t.status === 'pending' && t.date < today;
+  return {
+    id: t.id,
+    href: itemHref(t, month),
+    date: t.date,
+    title: title(t),
+    note: t.ignored ? 'Ignorado nos totais' : t.series?.type === 'recurring' ? 'Todo mês' : null,
+    category: t.category,
+    special: special(t),
+    categoryLabel: categoryLabel(t),
+    account: accountLabel(t),
+    who: t.createdBy.name.split(' ')[0] ?? null,
+    amount: t.amount,
+    sign: t.transfer ? '' : t.kind === 'income' ? '+' : '−',
+    tone: t.ignored ? 'muted' : t.kind === 'income' ? 'income' : t.transfer || t.kind === 'invoice_payment' ? 'neutral' : 'expense',
+    toggle: movement ? { paid: t.status === 'paid', late, word: t.status === 'paid' ? (t.kind === 'income' ? 'Recebido' : 'Pago') : late ? 'Vencido' : 'Pendente' } : null,
+    badge: t.card
+      ? { text: 'Cartão', tone: 'neutral' }
+      : t.transfer
+        ? { text: t.status === 'paid' ? 'Feita' : 'Agendada', tone: t.status === 'paid' ? 'ok' : 'warn' }
+        : t.kind === 'invoice_payment'
+          ? { text: 'Pago', tone: 'ok' }
+          : null,
+  };
 }
 
-function Amount({ t }: { t: TransactionItem }) {
-  const tone = t.ignored ? 'text-ink-3 line-through' : t.kind === 'income' ? 'text-income' : t.kind === 'invoice_payment' || t.transfer ? 'text-ink' : 'text-expense';
+/**
+ * Saldo do fim de cada dia, para o mês atual, a partir do saldo de hoje nas contas que entram no
+ * total: volta desfazendo o que foi pago depois do dia, e avança somando o que está previsto.
+ */
+function endOfDayBalances(items: TransactionItem[], accounts: AccountSummary[], today: string): Record<string, number> {
+  const included = new Set(accounts.filter((a) => a.includeInTotal).map((a) => a.id));
+  const now = accounts.filter((a) => a.includeInTotal).reduce((s, a) => s + a.currentBalance, 0);
+  const effect = (t: TransactionItem) => {
+    if (t.ignored || t.card || !t.account || !included.has(t.account.id)) return 0;
+    if (t.transfer) return t.transfer.to && included.has(t.transfer.to.id) ? 0 : -t.amount;
+    return t.kind === 'income' ? t.amount : -t.amount;
+  };
+  const days = [...new Set(items.map((i) => i.date))];
+  const out: Record<string, number> = {};
+  for (const d of days) {
+    if (d <= today) {
+      out[d] = now - items.filter((t) => t.status === 'paid' && t.date > d && t.date <= today).reduce((s, t) => s + effect(t), 0);
+    } else {
+      out[d] = now + items.filter((t) => t.date > today && t.date <= d).reduce((s, t) => s + effect(t), 0);
+    }
+  }
+  return out;
+}
+
+function SummaryCard({ label, value, color, icon: Icon, href }: { label: string; value: number; color: string; icon: typeof ArrowUp; href: string }) {
   return (
-    <span className={`num shrink-0 whitespace-nowrap text-[15px] font-semibold ${tone}`}>
-      {t.transfer ? '' : t.kind === 'income' ? '+ ' : '− '}
-      {formatBRL(t.amount)}
-    </span>
-  );
-}
-
-const TONES = {
-  income: ['bg-income', 'text-income'],
-  expense: ['bg-expense', 'text-expense'],
-  warning: ['bg-warning', 'text-warning'],
-  brand: ['bg-brand', 'text-ink'],
-} as const;
-
-function SummaryCard({ label, value, tone, icon: Icon, href }: { label: string; value: number; tone: keyof typeof TONES; icon: typeof ArrowUp; href?: string }) {
-  const [bg, text] = TONES[tone];
-  const body = (
-    <>
-      <span className={`grid size-[46px] shrink-0 place-items-center rounded-full text-white ${bg}`} aria-hidden>
+    <Link href={href} className="flex items-center gap-2.5 rounded-[20px] bg-surface p-3 md:gap-4 md:rounded-[25px] md:p-5 shadow-[0_2px_1px_-1px_rgba(0,0,0,.2),0_1px_1px_0_rgba(0,0,0,.14),0_1px_3px_0_rgba(0,0,0,.12)] hover:bg-surface-2/50">
+      <span className={`grid size-9 shrink-0 place-items-center rounded-full text-white md:size-[46px] ${color}`} aria-hidden>
         <Icon size={20} strokeWidth={2.25} />
       </span>
-      <span className="min-w-0">
-        <span className="block truncate text-[12px] text-ink-2 md:text-[13px]">{label}</span>
-        <span className={`num block truncate text-[15px] font-semibold md:text-[17px] ${text}`}>{formatBRL(value)}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[12px] text-ink-2 md:text-[15px] lg:text-[18px]" style={{ fontFamily: 'var(--font-heading)' }}>{label}</span>
+        <span className={`num block truncate text-[15px] font-medium md:text-[18px] lg:text-[22px] ${value < 0 ? 'text-expense' : ''}`}>{formatBRL(value)}</span>
       </span>
-    </>
+      <ChevronRight size={18} className="hidden shrink-0 self-start text-ink-2 md:block" aria-hidden />
+    </Link>
   );
-  const cls = 'flex items-center gap-3 rounded-[16px] bg-surface p-3 md:p-4';
-  return href ? <Link href={href} className={`${cls} hover:bg-surface-2/60`}>{body}</Link> : <div className={cls}>{body}</div>;
 }
 
-function Status({
-  t,
-  today,
-  canWrite,
-  workspaceId,
-  compact = false,
+const iconBtn = 'grid size-12 cursor-pointer list-none place-items-center rounded-full bg-surface text-ink hover:bg-surface-2';
+// No celular o painel ocupa a largura toda (preso à tela); no computador abre sob o botão.
+const panel = 'fixed inset-x-4 top-40 z-30 rounded-[20px] border border-border bg-surface p-4 shadow-xl md:absolute md:inset-x-auto md:right-0 md:top-auto md:mt-2 md:w-[320px]';
+const field = 'h-11 w-full rounded-[12px] border border-border bg-surface px-3 text-[14px]';
+
+export default async function Page({
+  searchParams,
 }: {
-  t: TransactionItem;
-  today: string;
-  canWrite: boolean;
-  workspaceId: string;
-  /** Celular: só o ícone, para sobrar espaço para a descrição. */
-  compact?: boolean;
+  searchParams: Promise<{ mes?: string; filtro?: string; meus?: string; desfazer?: string; q?: string; conta?: string; categoria?: string; situacao?: string }>;
 }) {
-  const chip = compact
-    ? 'grid size-8 shrink-0 place-items-center rounded-full'
-    : 'inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-2.5 text-[12px] font-semibold';
-  if (compact && (t.card || t.transfer || t.kind === 'invoice_payment')) return null;
-  if (t.card) return <span className={`${chip} bg-surface-2 text-ink-2`}>Cartão</span>;
-  if (t.transfer)
-    return <span className={`${chip} ${t.status === 'paid' ? 'bg-income-tint text-income' : 'bg-warning-tint text-warning'}`}>{t.status === 'paid' ? 'Feita' : 'Agendada'}</span>;
-  if (t.kind === 'invoice_payment') return <span className={`${chip} bg-income-tint text-income`}>Pago</span>;
-  const paid = t.status === 'paid';
-  const late = !paid && t.date < today;
-  const cls = `${chip} ${paid ? 'bg-income-tint text-income' : late ? 'bg-expense-tint text-expense' : 'bg-warning-tint text-warning'}`;
-  const Icon = paid ? CircleCheck : late ? CircleAlert : Clock;
-  const text = paid ? (t.kind === 'income' ? 'Recebido' : 'Pago') : late ? 'Vencido' : 'Pendente';
-  const content = compact ? (
-    <Icon size={18} strokeWidth={2.25} aria-hidden />
-  ) : (
-    <>
-      <Icon size={14} strokeWidth={2.25} aria-hidden />
-      {text}
-    </>
-  );
-  if (!canWrite) return <span className={cls} title={text}>{content}</span>;
-  return (
-    <form action={togglePaidAction}>
-      <input type="hidden" name="workspaceId" value={workspaceId} />
-      <input type="hidden" name="id" value={t.id} />
-      <input type="hidden" name="paid" value={paid ? '0' : '1'} />
-      <button
-        aria-label={`${text}. ${paid ? `Marcar ${t.description} como pendente` : `Marcar ${t.description} como ${t.kind === 'income' ? 'recebido' : 'pago'}`}`}
-        title={text}
-        className={cls}
-      >
-        {content}
-      </button>
-    </form>
-  );
-}
-
-function RowMenu({ href, label }: { href: string; label: string }) {
-  return (
-    <details className="relative inline-block text-left">
-      <summary className="grid size-8 cursor-pointer list-none place-items-center rounded-full text-ink-2 hover:bg-surface-2" aria-label={`Ações de ${label}`}>
-        <EllipsisVertical size={18} aria-hidden />
-      </summary>
-      <div className="absolute right-0 z-20 mt-1 w-40 overflow-hidden rounded-[18px] border border-border bg-surface py-1 shadow-lg">
-        <Link href={href} className="flex items-center gap-2 px-3 py-2 text-[14px] hover:bg-surface-2">
-          <Pencil size={16} aria-hidden /> Editar
-        </Link>
-        <Link href={`${href}#excluir`} className="flex items-center gap-2 px-3 py-2 text-[14px] text-expense hover:bg-surface-2">
-          <Trash2 size={16} aria-hidden /> Excluir
-        </Link>
-      </div>
-    </details>
-  );
-}
-
-export default async function Page({ searchParams }: { searchParams: Promise<{ mes?: string; filtro?: string; meus?: string; desfazer?: string }> }) {
   const sp = await searchParams;
   const today = todayIn('America/Sao_Paulo');
   const month = sp.mes && isValidMonth(sp.mes) ? sp.mes : today.slice(0, 7);
-  const filter = (FILTERS.find(([k]) => k === sp.filtro)?.[0] ?? 'todos') as Filter;
-  const mine = sp.meus === '1';
+  const f: Filters = {
+    type: (TYPES.find(([k]) => k === sp.filtro)?.[0] ?? 'todos') as TypeKey,
+    q: (sp.q ?? '').slice(0, 80),
+    account: sp.conta ?? '',
+    category: sp.categoria ?? '',
+    status: sp.situacao === 'pago' || sp.situacao === 'pendente' ? sp.situacao : '',
+    mine: sp.meus === '1',
+  };
   const here = `/lancamentos?mes=${month}`;
 
   const ctx = await getContext(here);
-  const data = await api<TransactionList>(`/workspaces/${ctx.active.id}/transactions?month=${month}`, { returnTo: here });
+  const ws = ctx.active.id;
+  const [data, accounts, categories, cards] = await Promise.all([
+    api<TransactionList>(`/workspaces/${ws}/transactions?month=${month}`, { returnTo: here }),
+    api<AccountSummary[]>(`/workspaces/${ws}/accounts`, { returnTo: here }),
+    api<Category[]>(`/workspaces/${ws}/categories`, { returnTo: here }),
+    api<CardSummary[]>(`/workspaces/${ws}/cards`, { returnTo: here }),
+  ]);
   const shared = ctx.active.type === 'shared';
   const canWrite = ctx.active.role === 'owner' || ctx.active.role === 'editor';
-  const items = applyFilter(data.items, filter, ctx.me.id, mine);
+  const items = data.items.filter((i) => matches(i, f, ctx.me.id));
+  const activeFilters = [f.q, f.account, f.category, f.status, f.mine ? '1' : ''].filter(Boolean).length;
+  const balanceNow = accounts.filter((a) => a.includeInTotal).reduce((s, a) => s + a.currentBalance, 0);
 
-  const days = new Map<string, TransactionItem[]>();
-  for (const item of items) days.set(item.date, [...(days.get(item.date) ?? []), item]);
   const qs = (patch: Record<string, string | undefined>) => {
-    const p = new URLSearchParams({ mes: month, filtro: filter, ...(mine ? { meus: '1' } : {}) });
-    for (const [k, v] of Object.entries(patch)) (v === undefined ? p.delete(k) : p.set(k, v));
+    const p = new URLSearchParams();
+    const base: Record<string, string> = { mes: month, filtro: f.type, q: f.q, conta: f.account, categoria: f.category, situacao: f.status, meus: f.mine ? '1' : '' };
+    for (const [k, v] of Object.entries({ ...base, ...patch })) if (v) p.set(k, v);
     return `/lancamentos?${p.toString()}`;
   };
 
+  // Rodapé de cada dia: saldo do final do dia no mês atual; nos outros meses, quanto se gastou.
+  const isCurrent = month === today.slice(0, 7);
+  const eod = isCurrent ? endOfDayBalances(data.items, accounts, today) : {};
+  const dayFooter: Record<string, { label: string; value: number }> = {};
+  for (const d of new Set(items.map((i) => i.date))) {
+    if (isCurrent) dayFooter[d] = { label: d > today ? 'Saldo previsto do final do dia' : 'Saldo do final do dia', value: eod[d] ?? 0 };
+    else {
+      const spent = items.filter((t) => t.date === d && t.kind === 'expense' && !t.ignored).reduce((s, t) => s + t.amount, 0);
+      if (spent > 0) dayFooter[d] = { label: 'Neste dia você gastou', value: spent };
+    }
+  }
+  const rows = items.map((t) => toRow(t, month, today));
+  const days = new Map<string, TransactionItem[]>();
+  for (const item of items) days.set(item.date, [...(days.get(item.date) ?? []), item]);
+  const typeLabel = TYPES.find(([k]) => k === f.type)![1];
+  const emptyText = data.items.length === 0 ? 'Nenhuma transação neste mês.' : 'Nada encontrado com esses filtros.';
+
   return (
     <AppShell {...ctx} current="/lancamentos">
-      <h1 className="text-[20px] font-semibold">Lançamentos</h1>
+      <h1 className="text-[26px] md:text-[32px]">Transações</h1>
 
       {sp.desfazer ? (
-        <form action={restoreTransactionsAction} className="flex items-center justify-between gap-3 rounded-[18px] bg-ink px-4 py-3 text-[15px] text-surface">
-          <span>Lançamento excluído.</span>
-          <input type="hidden" name="workspaceId" value={ctx.active.id} />
+        <form action={restoreTransactionsAction} className="flex items-center justify-between gap-3 rounded-[18px] bg-ink px-5 py-3 text-[15px] text-surface">
+          <span>Transação excluída.</span>
+          <input type="hidden" name="workspaceId" value={ws} />
           <input type="hidden" name="ids" value={sp.desfazer} />
           <input type="hidden" name="month" value={month} />
-          <button className="font-semibold text-brand-tint underline">Desfazer</button>
+          <button className="font-semibold uppercase underline">Desfazer</button>
         </form>
       ) : null}
 
-      <nav aria-label="Mês" className="flex items-center justify-between">
-        <Link href={qs({ mes: shiftMonth(month, -1) })} aria-label="Mês anterior" className="grid size-11 place-items-center rounded-full text-ink-2 hover:bg-surface-2">
-          <ChevronLeft size={20} aria-hidden />
-        </Link>
-        <span className="text-[15px] font-semibold">{monthLabel(month)}</span>
-        <Link href={qs({ mes: shiftMonth(month, 1) })} aria-label="Próximo mês" className="grid size-11 place-items-center rounded-full text-ink-2 hover:bg-surface-2">
-          <ChevronRight size={20} aria-hidden />
-        </Link>
-      </nav>
-
-      <section className="grid grid-cols-2 gap-2 md:grid-cols-4">
-        <SummaryCard label="Receitas" value={data.summary.income} tone="income" icon={ArrowUp} />
-        <SummaryCard label="Despesas" value={data.summary.expense} tone="expense" icon={ArrowDown} />
-        <SummaryCard label="Despesas pendentes" value={pendingTotal(data.items)} tone="warning" icon={Clock} href={qs({ filtro: 'pendentes' })} />
-        <SummaryCard label="Resultado" value={data.summary.result} tone={data.summary.result < 0 ? 'expense' : 'brand'} icon={Scale} />
-      </section>
-
-      <div className="flex gap-2 overflow-x-auto pb-1">
-        {FILTERS.map(([key, label]) => (
-          <Link
-            key={key}
-            href={qs({ filtro: key })}
-            aria-current={filter === key ? 'true' : undefined}
-            className="flex min-h-9 shrink-0 items-center rounded-full border border-border bg-surface px-3.5 text-[13px] font-semibold aria-[current=true]:border-brand aria-[current=true]:bg-brand-tint aria-[current=true]:text-brand-strong"
-          >
-            {label}
-          </Link>
-        ))}
-        {shared ? (
-          <Link
-            href={qs({ meus: mine ? undefined : '1' })}
-            aria-current={mine ? 'true' : undefined}
-            className="flex min-h-9 shrink-0 items-center rounded-full border border-border bg-surface px-3.5 text-[13px] font-semibold aria-[current=true]:border-brand aria-[current=true]:bg-brand-tint aria-[current=true]:text-brand-strong"
-          >
-            Só meus
-          </Link>
-        ) : null}
-      </div>
-
-      {items.length === 0 ? (
-        <p className="rounded-[18px] bg-surface p-6 text-center text-[15px] text-ink-2">
-          {data.items.length === 0 ? 'Nenhum lançamento neste mês.' : 'Nada neste filtro.'}
-          {canWrite && data.items.length === 0 ? (
-            <>
-              {' '}
-              <Link href={`/lancamentos/novo?mes=${month}`} className="font-semibold text-brand">Lançar agora</Link>
-            </>
-          ) : null}
-        </p>
-      ) : (
-        <>
-          {/* Celular: lista agrupada por dia */}
-          <div className="flex flex-col gap-4 md:hidden">
-            {[...days.entries()].map(([date, list]) => (
-              <section key={date} aria-label={date}>
-                <h2 className="flex justify-between px-1 pb-1.5 text-[12px] font-semibold tracking-[0.4px] text-ink-2">
-                  {dayLabel(date, today)}
-                  {daySpent(list) > 0 ? <span className="num font-normal normal-case tracking-normal">gasto no dia {formatBRL(daySpent(list))}</span> : null}
-                </h2>
-                <ul className="overflow-hidden rounded-[18px] bg-surface">
-                  {list.map((t) => (
-                    <li key={t.id} className="flex items-center gap-3 border-t border-border px-4 py-3 first:border-t-0">
-                      <Link href={itemHref(t, month)} className="flex min-w-0 flex-1 items-center gap-3">
-                        <CategoryIcon category={t.category} special={special(t)} />
-                        <span className="min-w-0 flex-1">
-                          <span className={`block truncate text-[15px] ${t.ignored ? 'text-ink-3 line-through' : ''}`}>{title(t)}</span>
-                          <span className="block truncate text-[13px] text-ink-2">{subtitle(t, shared)}</span>
-                        </span>
-                        <Amount t={t} />
-                      </Link>
-                      <Status t={t} today={today} canWrite={canWrite} workspaceId={ctx.active.id} compact />
-                    </li>
-                  ))}
-                </ul>
-              </section>
+      {/* Barra de ações: tipo à esquerda; busca, filtros e mais opções à direita */}
+      <div className="flex items-center justify-between gap-3">
+        <details className="relative">
+          <summary className="flex h-12 cursor-pointer list-none items-center gap-2 rounded-full bg-brand px-5 text-[16px] font-medium text-on-brand" style={{ fontFamily: 'var(--font-heading)' }}>
+            <ChevronDown size={18} aria-hidden /> {typeLabel}
+          </summary>
+          <div className="absolute left-0 z-30 mt-2 w-56 overflow-hidden rounded-[20px] border border-border bg-surface py-2 shadow-xl">
+            {TYPES.map(([k, label]) => (
+              <Link key={k} href={qs({ filtro: k })} aria-current={f.type === k ? 'true' : undefined} className="block px-5 py-2.5 text-[15px] hover:bg-surface-2 aria-[current=true]:font-semibold aria-[current=true]:text-brand-strong">
+                {label}
+              </Link>
             ))}
           </div>
+        </details>
 
-          {/* Computador: tabela com colunas e ações por linha */}
-          <div className="hidden overflow-visible rounded-[25px] bg-surface md:block">
-            <table className="w-full table-fixed text-left text-[14px]">
-              <thead>
-                <tr className="border-b border-border text-[12px] font-semibold text-ink-2">
-                  <th scope="col" className="w-[118px] px-4 py-3">Situação</th>
-                  <th scope="col" className="w-[60px] px-2 py-3">Data</th>
-                  <th scope="col" className="px-2 py-3">Descrição</th>
-                  <th scope="col" className="w-[22%] px-2 py-3">Categoria</th>
-                  <th scope="col" className="w-[17%] px-2 py-3">Conta</th>
-                  {shared ? <th scope="col" className="w-[80px] px-2 py-3">Quem</th> : null}
-                  <th scope="col" className="w-[124px] px-2 py-3 text-right">Valor</th>
-                  <th scope="col" className="w-[52px] px-3 py-3 text-right"><span className="sr-only">Ações</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((t) => (
-                  <tr key={t.id} className="border-b border-border last:border-b-0 hover:bg-surface-2/50">
-                    <td className="px-4 py-2.5">
-                      <Status t={t} today={today} canWrite={canWrite} workspaceId={ctx.active.id} />
-                    </td>
-                    <td className="num px-2 py-2.5 text-ink-2">{t.date.split('-').reverse().slice(0, 2).join('/')}</td>
-                    <td className="px-2 py-2.5">
-                      <Link href={itemHref(t, month)} className={`block truncate hover:underline ${t.ignored ? 'text-ink-3 line-through' : ''}`}>
-                        {title(t)}
-                      </Link>
-                      {t.series?.type === 'recurring' ? <span className="text-[12px] text-ink-2">Todo mês</span> : null}
-                    </td>
-                    <td className="px-2 py-2.5">
-                      <span className="flex min-w-0 items-center gap-2">
-                        <CategoryIcon category={t.category} special={special(t)} size={28} />
-                        <span className="truncate">{categoryLabel(t)}</span>
-                      </span>
-                    </td>
-                    <td className="truncate px-2 py-2.5 text-ink-2" title={accountLabel(t)}>{accountLabel(t)}</td>
-                    {shared ? <td className="px-2 py-2.5 text-ink-2">{t.createdBy.name.split(' ')[0]}</td> : null}
-                    <td className="px-2 py-2.5 text-right">
-                      <Amount t={t} />
-                    </td>
-                    <td className="px-3 py-2.5 text-right">
-                      {canWrite ? <RowMenu href={itemHref(t, month)} label={t.description} /> : null}
-                    </td>
-                  </tr>
+        <div className="flex items-center gap-2">
+          <details className="relative">
+            <summary className={iconBtn} aria-label="Buscar">
+              <Search size={20} aria-hidden />
+            </summary>
+            <form action="/lancamentos" className={panel}>
+              {Object.entries({ mes: month, filtro: f.type, conta: f.account, categoria: f.category, situacao: f.status, meus: f.mine ? '1' : '' })
+                .filter(([, v]) => v)
+                .map(([k, v]) => (
+                  <input key={k} type="hidden" name={k} value={v} />
                 ))}
-              </tbody>
-            </table>
-            <p className="flex justify-between border-t border-border px-4 py-3 text-[13px] text-ink-2">
-              <span>{items.length} {items.length === 1 ? 'lançamento' : 'lançamentos'}</span>
-              {filter === 'todos' ? <span>Resultado do mês <span className="num font-semibold text-ink">{formatBRL(data.summary.result)}</span></span> : null}
+              <label className="flex flex-col gap-1.5 text-[13px] font-semibold">
+                Buscar pela descrição ou observação
+                <input name="q" defaultValue={f.q} placeholder="Ex.: mercado" className={field} />
+              </label>
+              <button className="mt-3 h-10 w-full rounded-full bg-brand text-[13px] font-semibold uppercase tracking-[0.3px] text-on-brand">Buscar</button>
+            </form>
+          </details>
+
+          <details className="relative">
+            <summary className={`${iconBtn} relative`} aria-label="Filtros">
+              <Filter size={20} aria-hidden />
+              {activeFilters > 0 ? <span className="absolute -right-0.5 -top-0.5 grid size-5 place-items-center rounded-full bg-brand text-[11px] font-bold text-on-brand">{activeFilters}</span> : null}
+            </summary>
+            <form action="/lancamentos" className={`${panel} flex flex-col gap-3`}>
+              <input type="hidden" name="mes" value={month} />
+              <input type="hidden" name="filtro" value={f.type} />
+              {f.q ? <input type="hidden" name="q" value={f.q} /> : null}
+              <label className="flex flex-col gap-1.5 text-[13px] font-semibold">
+                Conta ou cartão
+                <select name="conta" defaultValue={f.account} className={field}>
+                  <option value="">Todas</option>
+                  {accounts.map((a) => (
+                    <option key={a.id} value={a.id}>{a.name}</option>
+                  ))}
+                  {cards.map((c) => (
+                    <option key={c.id} value={c.id}>{c.name} (cartão)</option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex flex-col gap-1.5 text-[13px] font-semibold">
+                Categoria
+                <select name="categoria" defaultValue={f.category} className={field}>
+                  <option value="">Todas</option>
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>{c.name} ({c.kind === 'expense' ? 'despesa' : 'receita'})</option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex flex-col gap-1.5 text-[13px] font-semibold">
+                Situação
+                <select name="situacao" defaultValue={f.status} className={field}>
+                  <option value="">Todas</option>
+                  <option value="pago">Pagas / recebidas</option>
+                  <option value="pendente">Pendentes</option>
+                </select>
+              </label>
+              {shared ? (
+                <label className="flex items-center gap-2 text-[14px]">
+                  <input type="checkbox" name="meus" value="1" defaultChecked={f.mine} className="size-4 accent-[var(--brand)]" /> Só as que eu lancei
+                </label>
+              ) : null}
+              <div className="flex gap-2">
+                <Link href={qs({ q: '', conta: '', categoria: '', situacao: '', meus: '' })} className="grid h-10 flex-1 place-items-center rounded-full border border-border text-[13px] font-semibold uppercase">Limpar</Link>
+                <button className="h-10 flex-1 rounded-full bg-brand text-[13px] font-semibold uppercase tracking-[0.3px] text-on-brand">Aplicar</button>
+              </div>
+            </form>
+          </details>
+
+          <details className="relative">
+            <summary className={iconBtn} aria-label="Mais opções">
+              <EllipsisVertical size={20} aria-hidden />
+            </summary>
+            <div className="absolute right-0 z-30 mt-2 w-60 overflow-hidden rounded-[20px] border border-border bg-surface py-2 shadow-xl">
+              {canWrite ? (
+                <>
+                  <Link href={`/lancamentos/novo?mes=${month}`} className="block px-5 py-2.5 text-[15px] hover:bg-surface-2">Nova despesa</Link>
+                  <Link href="/lancamentos/novo?tipo=receita" className="block px-5 py-2.5 text-[15px] hover:bg-surface-2">Nova receita</Link>
+                  <Link href="/lancamentos/novo?tipo=transferencia" className="block px-5 py-2.5 text-[15px] hover:bg-surface-2">Nova transferência</Link>
+                </>
+              ) : null}
+              <Link href="/a-pagar" className="block px-5 py-2.5 text-[15px] hover:bg-surface-2">Contas a pagar e receber</Link>
+              <Link href="/cartoes" className="block px-5 py-2.5 text-[15px] hover:bg-surface-2">Faturas de cartão</Link>
+            </div>
+          </details>
+        </div>
+      </div>
+
+      {activeFilters > 0 ? (
+        <p className="flex flex-wrap items-center gap-2 text-[13px] text-ink-2">
+          {f.q ? <span className="rounded-full bg-surface px-3 py-1.5">“{f.q}”</span> : null}
+          {f.account ? <span className="rounded-full bg-surface px-3 py-1.5">{[...accounts, ...cards].find((a) => a.id === f.account)?.name ?? 'Conta'}</span> : null}
+          {f.category ? <span className="rounded-full bg-surface px-3 py-1.5">{categories.find((c) => c.id === f.category)?.name ?? 'Categoria'}</span> : null}
+          {f.status ? <span className="rounded-full bg-surface px-3 py-1.5">{f.status === 'pago' ? 'Pagas' : 'Pendentes'}</span> : null}
+          {f.mine ? <span className="rounded-full bg-surface px-3 py-1.5">Só minhas</span> : null}
+          <Link href={qs({ q: '', conta: '', categoria: '', situacao: '', meus: '' })} className="flex items-center gap-1 font-semibold text-brand-strong">
+            <X size={14} aria-hidden /> Limpar filtros
+          </Link>
+        </p>
+      ) : null}
+
+      <section className="grid grid-cols-2 gap-2.5 md:gap-4 xl:grid-cols-4">
+        <SummaryCard label="Saldo atual" value={balanceNow} color="bg-balance" icon={Landmark} href="/inicio" />
+        <SummaryCard label="Receitas" value={data.summary.income} color="bg-income" icon={ArrowUp} href={qs({ filtro: 'receitas' })} />
+        <SummaryCard label="Despesas" value={data.summary.expense} color="bg-expense" icon={ArrowDown} href={qs({ filtro: 'despesas' })} />
+        <SummaryCard label="Balanço mensal" value={data.summary.result} color="bg-credit" icon={Scale} href={qs({ filtro: 'todos' })} />
+      </section>
+
+      <section className="overflow-visible rounded-[25px] bg-surface shadow-[0_2px_1px_-1px_rgba(0,0,0,.2),0_1px_1px_0_rgba(0,0,0,.14),0_1px_3px_0_rgba(0,0,0,.12)]">
+        <nav aria-label="Mês" className="flex items-center justify-center gap-6 px-4 py-5">
+          <Link href={qs({ mes: shiftMonth(month, -1) })} aria-label="Mês anterior" className="grid size-10 place-items-center rounded-full text-brand hover:bg-surface-2">
+            <ChevronLeft size={26} aria-hidden />
+          </Link>
+          <span className="rounded-full border border-brand px-5 py-2 text-[15px]">
+            <span className="font-semibold text-brand-strong">{monthLabel(month).split(' de ')[0]}</span> <span className="text-ink-2">{month.slice(0, 4)}</span>
+          </span>
+          <Link href={qs({ mes: shiftMonth(month, 1) })} aria-label="Próximo mês" className="grid size-10 place-items-center rounded-full text-brand hover:bg-surface-2">
+            <ChevronRight size={26} aria-hidden />
+          </Link>
+        </nav>
+
+        {/* Computador: tabela */}
+        <div className="hidden lg:block">
+          <TransactionsTable rows={rows} dayFooter={dayFooter} workspaceId={ws} month={month} canWrite={canWrite} shared={shared} emptyText={emptyText} />
+        </div>
+
+        {/* Celular e tablet: lista por dia */}
+        <div className="flex flex-col gap-4 px-3 pb-4 lg:hidden">
+          {items.length === 0 ? (
+            <p className="py-8 text-center text-[15px] text-ink-2">
+              {emptyText}
+              {canWrite && data.items.length === 0 ? (
+                <>
+                  {' '}
+                  <Link href={`/lancamentos/novo?mes=${month}`} className="font-semibold text-brand">Lançar agora</Link>
+                </>
+              ) : null}
             </p>
-          </div>
-        </>
-      )}
+          ) : (
+            [...days.entries()].map(([date, list]) => (
+              <section key={date} aria-label={date}>
+                <h2 className="px-2 pb-1.5 text-[12px] font-semibold uppercase tracking-[0.4px] text-ink-2">{dayLabel(date, today)}</h2>
+                <ul className="overflow-hidden rounded-[18px] bg-surface-2/40">
+                  {list.map((t) => {
+                    const r = toRow(t, month, today);
+                    return (
+                      <li key={t.id} className="flex items-center gap-3 border-t border-border px-3 py-3 first:border-t-0">
+                        <Link href={r.href} className="flex min-w-0 flex-1 items-center gap-3">
+                          <CategoryIcon category={t.category} special={r.special} size={40} />
+                          <span className="min-w-0 flex-1">
+                            <span className={`block truncate text-[15px] ${t.ignored ? 'text-ink-3 line-through' : ''}`}>{r.title}</span>
+                            <span className="block truncate text-[13px] text-ink-2">{[r.categoryLabel, r.account, shared ? r.who : null].filter(Boolean).join(' · ')}</span>
+                          </span>
+                          <span className={`num shrink-0 whitespace-nowrap text-[15px] font-semibold ${r.tone === 'income' ? 'text-income' : r.tone === 'expense' ? 'text-expense' : r.tone === 'muted' ? 'text-ink-3 line-through' : ''}`}>
+                            {r.sign ? `${r.sign} ` : ''}
+                            {formatBRL(r.amount)}
+                          </span>
+                        </Link>
+                        {r.toggle ? <MobileToggle row={r} ws={ws} canWrite={canWrite} /> : null}
+                      </li>
+                    );
+                  })}
+                </ul>
+                {dayFooter[date] ? (
+                  <p className="mt-2 text-center">
+                    <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-surface-2 px-3.5 text-[12px]">
+                      {dayFooter[date].label} <span className={`num font-semibold ${dayFooter[date].value < 0 ? 'text-expense' : ''}`}>{formatBRL(dayFooter[date].value)}</span>
+                    </span>
+                  </p>
+                ) : null}
+              </section>
+            ))
+          )}
+        </div>
+      </section>
     </AppShell>
+  );
+}
+
+function MobileToggle({ row, ws, canWrite }: { row: Row; ws: string; canWrite: boolean }) {
+  const { paid, late, word } = row.toggle!;
+  const Icon = paid ? CircleCheck : late ? CircleAlert : Clock;
+  const color = paid ? 'text-income' : late ? 'text-expense' : 'text-warning';
+  const icon = <Icon size={22} strokeWidth={2} className={color} aria-hidden />;
+  if (!canWrite) return <span title={word}>{icon}</span>;
+  return (
+    <form action={togglePaidAction}>
+      <input type="hidden" name="workspaceId" value={ws} />
+      <input type="hidden" name="id" value={row.id} />
+      <input type="hidden" name="paid" value={paid ? '0' : '1'} />
+      <button aria-label={`${word}. Alternar situação de ${row.title}`} className="grid size-10 place-items-center rounded-full hover:bg-surface-2">
+        {icon}
+      </button>
+    </form>
   );
 }

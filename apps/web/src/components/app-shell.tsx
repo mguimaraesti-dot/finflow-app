@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { CalendarClock, CreditCard, Home, List, LogOut, Plus, Users } from 'lucide-react';
+import { CalendarClock, ChevronDown, CreditCard, Home, List, LogOut, Plus, Users } from 'lucide-react';
 import { logoutAction, switchWorkspaceAction } from '@/app/actions';
 import type { Me, WorkspaceSummary } from '@/lib/types';
 import { ThemeButton } from './theme-button';
@@ -66,10 +66,46 @@ export function AppShell({
         </div>
       </aside>
 
-      <div className="mx-auto flex w-full min-w-0 max-w-[1160px] flex-col">
-        <header className="flex flex-col gap-3 px-4 pt-6 md:px-8">
-          <div className="flex items-center justify-between">
-            <p className="text-[13px] text-ink-2">Olá, {me.name.split(' ')[0]}</p>
+      <div className="mx-auto flex w-full min-w-0 max-w-[1480px] flex-col">
+        <header className="flex flex-col gap-3 px-4 pt-6 md:px-10 xl:px-16">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-[13px] text-ink-2 md:hidden">Olá, {me.name.split(' ')[0]}</p>
+            {workspaces.length > 1 ? (
+              <form action={switchWorkspaceAction} role="tablist" aria-label="Espaço" className="hidden auto-cols-fr grid-flow-col gap-[3px] rounded-full bg-surface p-[3px] md:grid">
+                {workspaces.map((w) => (
+                  <button
+                    key={w.id}
+                    role="tab"
+                    name="workspaceId"
+                    value={w.id}
+                    aria-selected={w.id === active.id}
+                    className="truncate rounded-full px-4 py-2 text-[13px] font-semibold text-ink-2 aria-selected:bg-brand aria-selected:text-on-brand"
+                  >
+                    {w.name}
+                  </button>
+                ))}
+              </form>
+            ) : (
+              <span className="hidden md:block" />
+            )}
+            {/* Computador: pessoa no canto, com menu */}
+            <details className="relative hidden md:block">
+              <summary className="flex cursor-pointer list-none items-center gap-3 rounded-full py-1 pl-1 pr-2 hover:bg-surface">
+                <span className="grid size-10 place-items-center rounded-full bg-surface-2 text-[16px] font-semibold text-ink-2" aria-hidden>
+                  {me.name.charAt(0).toUpperCase()}
+                </span>
+                <span className="max-w-[180px] truncate text-[15px] font-semibold" style={{ fontFamily: 'var(--font-heading)' }}>{me.name}</span>
+                <ChevronDown size={18} className="text-ink-2" aria-hidden />
+              </summary>
+              <div className="absolute right-0 z-40 mt-2 w-60 overflow-hidden rounded-[20px] border border-border bg-surface py-2 shadow-xl">
+                <p className="truncate px-5 pb-2 pt-1 text-[12px] text-ink-2">{me.email}</p>
+                <Link href="/espacos" className="block px-5 py-2.5 text-[15px] hover:bg-surface-2">Espaços e convites</Link>
+                <div className="px-3 py-1"><ThemeButton withLabel /></div>
+                <form action={logoutAction}>
+                  <button className="block w-full px-5 py-2.5 text-left text-[15px] text-expense hover:bg-surface-2">Sair</button>
+                </form>
+              </div>
+            </details>
             <div className="flex gap-2 md:hidden">
               <ThemeButton />
               <form action={logoutAction}>
@@ -80,7 +116,7 @@ export function AppShell({
             </div>
           </div>
           {workspaces.length > 1 ? (
-            <form action={switchWorkspaceAction} role="tablist" aria-label="Espaço" className="grid max-w-[420px] auto-cols-fr grid-flow-col gap-[3px] rounded-[8px] bg-surface-2 p-[3px]">
+            <form action={switchWorkspaceAction} role="tablist" aria-label="Espaço" className="grid max-w-[420px] auto-cols-fr grid-flow-col gap-[3px] rounded-full bg-surface p-[3px] md:hidden">
               {workspaces.map((w) => (
                 <button
                   key={w.id}
@@ -88,7 +124,7 @@ export function AppShell({
                   name="workspaceId"
                   value={w.id}
                   aria-selected={w.id === active.id}
-                  className="truncate rounded-[6px] px-2 py-2 text-[13px] font-semibold text-ink-2 aria-selected:bg-surface aria-selected:text-ink"
+                  className="truncate rounded-full px-2 py-2 text-[13px] font-semibold text-ink-2 aria-selected:bg-brand aria-selected:text-on-brand"
                 >
                   {w.name}
                 </button>
@@ -96,7 +132,7 @@ export function AppShell({
             </form>
           ) : null}
         </header>
-        <main className="flex flex-col gap-4 px-4 pb-28 pt-4 md:px-8 md:pb-10">{children}</main>
+        <main className="flex flex-col gap-5 px-4 pb-28 pt-4 md:px-10 md:pb-12 md:pt-6 xl:px-16">{children}</main>
       </div>
 
       <nav aria-label="Principal" className="fixed inset-x-0 bottom-0 grid h-[72px] grid-cols-[1fr_1fr_72px_1fr_1fr] border-t border-border bg-surface pb-2 md:hidden">
