@@ -5,6 +5,7 @@ import { Fragment, useMemo, useState } from 'react';
 import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, Clock, EllipsisVertical, Pencil, SearchX, Trash2 } from 'lucide-react';
 import { formatBRL } from '@finflow/shared';
 import { bulkDeleteAction, bulkPaidAction, togglePaidAction } from '@/app/transaction-actions';
+import { WhatsappMark } from './whatsapp-mark';
 import { CategoryIcon, type IconSpecial } from './category-icon';
 
 export interface Row {
@@ -28,6 +29,8 @@ export interface Row {
   from?: string;
   to?: string;
   notes?: string | null;
+  /** Veio de uma mensagem do WhatsApp. */
+  whatsapp?: boolean;
 }
 
 const PAGE_SIZES = [25, 50, 100] as const;
@@ -248,7 +251,12 @@ export function TransactionsTable({
                         <span className="truncate">{r.categoryLabel}</span>
                       </span>
                     </td>
-                    <td className="truncate py-3 pr-3 text-ink-2" title={r.account}>{r.account}</td>
+                    <td className="py-3 pr-3 text-ink-2" title={r.account}>
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className="truncate">{r.account}</span>
+                        {r.whatsapp ? <WhatsappMark /> : null}
+                      </span>
+                    </td>
                     {shared ? <td className="truncate py-3 text-ink-2">{r.who}</td> : null}
                     <td className={`num py-3 pr-4 text-right font-semibold whitespace-nowrap ${TONE[r.tone]}`}>
                       {r.sign ? `${r.sign} ` : ''}

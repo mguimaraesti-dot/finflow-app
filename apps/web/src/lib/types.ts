@@ -55,6 +55,8 @@ export interface TransactionItem {
   paidAt: string | null;
   ignored: boolean;
   notes: string | null;
+  /** Origem: manual, recurring, import, open_finance ou whatsapp. */
+  source?: string;
   account: { id: string; name: string } | null;
   /** Compra no cartão (não tem conta). */
   card: { id: string; name: string } | null;

@@ -39,6 +39,7 @@ function present(t: Row, names: Map<string, string>, transferTo = new Map<string
     paidAt: t.paidAt ? toIsoDate(t.paidAt) : null,
     ignored: t.ignored,
     notes: t.notes,
+    source: t.source,
     account: t.account ? { id: t.account.id, name: t.account.name } : null,
     card: t.creditCard ? { id: t.creditCard.id, name: t.creditCard.name } : null,
     // Compra no cartão ou pagamento de fatura: qual fatura (mês do vencimento).

@@ -5,6 +5,7 @@ import { cookies } from 'next/headers';
 import { logoutAction, setNavAction, switchWorkspaceAction } from '@/app/actions';
 import type { Me, WorkspaceSummary } from '@/lib/types';
 import { accentStyle } from './accent';
+import { WhatsappGlyph } from './whatsapp-mark';
 import { ThemeButton } from './theme-button';
 
 const NAV = [
@@ -109,7 +110,7 @@ export async function AppShell({
                 : 'flex w-[74px] flex-col items-center gap-1 rounded-[18px] py-2.5 text-[11px] font-medium text-ink-2 hover:bg-surface-2 aria-[current=page]:bg-brand-tint aria-[current=page]:text-brand-strong'
             }
           >
-            <Icon size={22} strokeWidth={1.75} aria-hidden />
+            {href === '/whatsapp' ? <WhatsappGlyph size={24} /> : <Icon size={22} strokeWidth={1.75} aria-hidden />}
             {full ? label : short}
           </Link>
         ))}
@@ -185,7 +186,7 @@ export async function AppShell({
                 <Users size={20} strokeWidth={1.5} aria-hidden />
               </Link>
               <Link href="/whatsapp" aria-label="WhatsApp" className="grid size-11 place-items-center rounded-full bg-surface-2 text-ink-2">
-                <MessageCircle size={20} strokeWidth={1.5} aria-hidden />
+                <WhatsappGlyph size={24} />
               </Link>
               <ThemeButton />
               <form action={logoutAction}>

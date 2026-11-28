@@ -22,6 +22,7 @@ import { formatBRL, isValidMonth, shiftMonth, todayIn } from '@finflow/shared';
 import { deleteTransactionAction, restoreTransactionsAction, togglePaidAction } from '@/app/transaction-actions';
 import { Modal } from '@/components/modal';
 import { TransactionForm } from '@/components/transaction-form';
+import { WhatsappMark } from '@/components/whatsapp-mark';
 import { AppShell } from '@/components/app-shell';
 import { CategoryIcon, type IconSpecial } from '@/components/category-icon';
 import { TransactionsTable, type Row } from '@/components/transactions-table';
@@ -95,6 +96,7 @@ function toRow(t: TransactionItem, month: string, today: string, editHref?: (id:
     href: itemHref(t, month, editHref),
     date: t.date,
     title: title(t),
+    whatsapp: t.source === 'whatsapp',
     note: t.ignored ? 'Ignorado nos totais' : t.series?.type === 'recurring' ? 'Todo mês' : null,
     category: t.category,
     special: special(t),
@@ -480,7 +482,10 @@ export default async function Page({
                         <Link href={r.href} className="flex min-w-0 flex-1 items-center gap-3">
                           <CategoryIcon category={t.category} special={r.special} size={40} />
                           <span className="min-w-0 flex-1">
-                            <span className={`block truncate text-[15px] ${t.ignored ? 'text-ink-3 line-through' : ''}`}>{r.title}</span>
+                            <span className="flex min-w-0 items-center gap-1.5">
+                              <span className={`truncate text-[15px] ${t.ignored ? 'text-ink-3 line-through' : ''}`}>{r.title}</span>
+                              {r.whatsapp ? <WhatsappMark size={18} /> : null}
+                            </span>
                             <span className="block truncate text-[13px] text-ink-2">{[r.categoryLabel, r.account, shared ? r.who : null].filter(Boolean).join(' · ')}</span>
                           </span>
                           <span className={`num shrink-0 whitespace-nowrap text-[15px] font-semibold ${r.tone === 'income' ? 'text-income' : r.tone === 'expense' ? 'text-expense' : r.tone === 'muted' ? 'text-ink-3 line-through' : ''}`}>
