@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { CircleAlert, CircleCheck, Clock, Scale, type LucideIcon } from 'lucide-react';
 import { addDays, formatBRL } from '@finflow/shared';
 import { togglePaidAction } from '@/app/transaction-actions';
 import { AppShell } from '@/components/app-shell';
@@ -50,9 +51,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
         key: i.id,
         date: i.date,
         title: `${i.description}${i.series?.type === 'installment' ? ` ${i.series.number}/${i.series.total}` : ''}`,
-        subtitle: [i.category?.name ?? 'Sem categoria', i.account?.name].filter(Boolean).join(' · '),
+        subtitle: [i.category?.name ?? 'Sem categoria', i.account?.name].filter(Boolean).join(' | '),
         amount: i.amount,
-        href: `/lancamentos/${i.id}`,
+        href: `/lancamentos?mes=${i.date.slice(0, 7)}&editar=${i.id}`,
         payId: i.id,
         isCard: false,
         category: i.category,
@@ -84,107 +85,119 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   const tone = receivable ? 'text-income' : 'text-expense';
   const verb = receivable ? 'Receber' : 'Pagar';
 
-  return (
-    <AppShell {...ctx} current="/a-pagar">
-      <h1 className="text-[20px] font-semibold">A pagar e receber</h1>
+  const shadow = 'shadow-[0_2px_1px_-1px_rgba(0,0,0,.2),0_1px_1px_0_rgba(0,0,0,.14),0_1px_3px_0_rgba(0,0,0,.12)]';
+  const cards: { label: string; value: number; color: string; icon: LucideIcon; red?: boolean }[] = [
+    { label: receivable ? 'Atrasadas' : 'Vencidas', value: overdue, color: 'bg-expense', icon: CircleAlert, red: overdue > 0 },
+    { label: 'Próximos 7 dias', value: week, color: receivable ? 'bg-income' : 'bg-warning', icon: Clock },
+    { label: `Total em ${days} dias`, value: sum(entries), color: 'bg-balance', icon: Scale },
+  ];
 
-      <div role="tablist" aria-label="Tipo" className="grid max-w-[420px] grid-cols-2 gap-[3px] rounded-[8px] bg-surface-2 p-[3px]">
-        {[
-          ['pagar', 'A pagar'],
-          ['receber', 'A receber'],
-        ].map(([k, label]) => (
-          <Link
-            key={k}
-            role="tab"
-            href={qs({ tipo: k! })}
-            aria-selected={(k === 'receber') === receivable}
-            className="rounded-[6px] py-2.5 text-center text-[13px] font-semibold text-ink-2 aria-selected:bg-surface aria-selected:text-ink"
-          >
-            {label}
-          </Link>
-        ))}
+  return (
+    <AppShell {...ctx} current="/a-pagar" accent={receivable ? 'income' : 'expense'}>
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="mr-auto text-[26px] font-medium md:text-[32px]" style={{ fontFamily: 'var(--font-heading)' }}>A pagar e receber</h1>
+        <nav aria-label="Tipo" className="grid w-full grid-cols-2 rounded-full bg-surface p-[3px] text-[13px] font-semibold max-md:order-1 md:w-auto">
+          {[
+            ['pagar', 'A pagar'],
+            ['receber', 'A receber'],
+          ].map(([k, label]) => (
+            <Link
+              key={k}
+              href={qs({ tipo: k! })}
+              aria-current={(k === 'receber') === receivable ? 'page' : undefined}
+              className="rounded-full px-4 py-2.5 text-center text-ink-2 aria-[current=page]:bg-brand aria-[current=page]:text-on-brand md:px-8"
+            >
+              {label}
+            </Link>
+          ))}
+        </nav>
+        <nav aria-label="Período" className="grid grid-cols-3 rounded-full bg-surface p-[3px] text-[13px] font-semibold max-md:order-2">
+          {PERIODS.map((p) => (
+            <Link key={p} href={qs({ dias: String(p) })} aria-current={p === days ? 'true' : undefined} className="rounded-full px-3.5 py-2.5 text-center text-ink-2 aria-[current=true]:bg-surface-2 aria-[current=true]:text-ink">
+              {p} dias
+            </Link>
+          ))}
+        </nav>
       </div>
 
-      <section className="grid grid-cols-3 gap-2">
-        <div className="rounded-[18px] bg-surface p-3 text-[13px] text-ink-2">
-          {receivable ? 'Atrasadas' : 'Vencidas'}
-          <p className={`num text-[15px] font-semibold md:text-[17px] ${overdue > 0 ? 'text-expense' : 'text-ink'}`}>{formatBRL(overdue)}</p>
-        </div>
-        <div className="rounded-[18px] bg-surface p-3 text-[13px] text-ink-2">
-          Próximos 7 dias<p className={`num text-[15px] font-semibold md:text-[17px] ${tone}`}>{formatBRL(week)}</p>
-        </div>
-        <div className="rounded-[18px] bg-surface p-3 text-[13px] text-ink-2">
-          Total em {days} dias<p className="num text-[15px] font-semibold md:text-[17px]">{formatBRL(sum(entries))}</p>
-        </div>
+      <section aria-label="Resumo" className="grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-4 max-md:[&>*:last-child]:col-span-2">
+        {cards.map(({ label, value, color, icon: Icon, red }) => (
+          <div key={label} className={`flex items-center gap-2.5 rounded-[20px] bg-surface p-3 md:gap-4 md:rounded-[25px] md:p-5 ${shadow}`}>
+            <span className={`grid size-9 shrink-0 place-items-center rounded-full text-white md:size-[46px] ${color}`} aria-hidden>
+              <Icon size={20} strokeWidth={2} />
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate text-[12px] text-ink-2 md:text-[15px]" style={{ fontFamily: 'var(--font-heading)' }}>{label}</span>
+              <span className={`num sensitive block truncate text-[15px] font-medium md:text-[20px] ${red ? 'text-expense' : ''}`}>{formatBRL(value)}</span>
+            </span>
+          </div>
+        ))}
       </section>
 
-      <div className="flex gap-2" aria-label="Período">
-        {PERIODS.map((p) => (
-          <Link
-            key={p}
-            href={qs({ dias: String(p) })}
-            aria-current={p === days ? 'true' : undefined}
-            className="flex min-h-9 items-center rounded-full border border-border bg-surface px-3.5 text-[13px] font-semibold aria-[current=true]:border-brand aria-[current=true]:bg-brand-tint aria-[current=true]:text-brand-strong"
-          >
-            {p} dias
-          </Link>
-        ))}
-      </div>
-
-      {entries.length === 0 ? (
-        <p className="rounded-[18px] bg-surface p-6 text-center text-[15px] text-ink-2">
-          {receivable ? 'Nada a receber' : 'Nada a pagar'} nos próximos {days} dias.
-        </p>
-      ) : (
-        ['Vencidas', 'Hoje', 'Próximos 7 dias', 'Mais adiante'].map((g) => {
-          const list = groups.get(g);
-          if (!list) return null;
-          return (
-            <section key={g} aria-label={g}>
-              <h2 className={`flex justify-between px-1 pb-1.5 text-[12px] font-semibold uppercase tracking-[0.4px] ${g === 'Vencidas' ? 'text-expense' : 'text-ink-2'}`}>
-                {g === 'Vencidas' && receivable ? 'Atrasadas' : g}
-                <span className="num normal-case tracking-normal">{formatBRL(sum(list))}</span>
-              </h2>
-              <ul className="overflow-hidden rounded-[18px] bg-surface">
-                {list.map((e) => (
-                  <li key={e.key} className="flex items-center gap-3 border-t border-border px-4 py-3 first:border-t-0">
-                    <Link href={e.href} className="flex min-w-0 flex-1 items-center gap-3">
-                      <CategoryIcon category={e.category} special={e.isCard ? 'invoice' : undefined} />
-                      <span className="w-12 shrink-0 text-center">
-                        <span className={`num block text-[15px] font-semibold ${e.date < today ? 'text-expense' : ''}`}>{shortDate(e.date)}</span>
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="flex items-center gap-1.5 truncate text-[15px]">
-                          {e.title}
+      <section className={`overflow-hidden rounded-[25px] bg-surface ${shadow}`}>
+        {entries.length === 0 ? (
+          <p className="flex flex-col items-center gap-3 px-6 py-12 text-center text-[15px] text-ink-2">
+            <span className="grid size-16 place-items-center rounded-full bg-brand-tint text-brand" aria-hidden>
+              <CircleCheck size={30} />
+            </span>
+            {receivable ? 'Nada a receber' : 'Nada a pagar'} nos próximos {days} dias.
+          </p>
+        ) : (
+          ['Vencidas', 'Hoje', 'Próximos 7 dias', 'Mais adiante'].map((g) => {
+            const list = groups.get(g);
+            if (!list) return null;
+            return (
+              <section key={g} aria-label={g} className="pt-4">
+                <h2 className={`flex items-baseline justify-between gap-3 px-4 pb-1 text-[19px] font-medium md:px-6 ${g === 'Vencidas' ? 'text-expense' : ''}`} style={{ fontFamily: 'var(--font-heading)' }}>
+                  {g === 'Vencidas' && receivable ? 'Atrasadas' : g}
+                  <span className="num sensitive text-[15px]">{formatBRL(sum(list))}</span>
+                </h2>
+                <ul>
+                  {list.map((e) => (
+                    <li key={e.key} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2/40 md:px-6">
+                      <Link href={e.href} className="flex min-w-0 flex-1 items-center gap-3.5">
+                        <CategoryIcon category={e.category} special={e.isCard ? 'invoice' : undefined} size={46} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[16px]">{e.title}</span>
+                          <span className="block truncate text-[14px] text-ink-2">
+                            <span className={e.date < today ? 'font-semibold text-expense' : ''}>
+                              {e.date < today ? 'Venceu' : 'Vence'} {e.date === today ? 'hoje' : `em ${shortDate(e.date)}`}
+                            </span>
+                            {' | '}
+                            {e.subtitle}
+                          </span>
                         </span>
-                        <span className="block truncate text-[13px] text-ink-2">{e.subtitle}</span>
-                      </span>
-                      <span className={`num shrink-0 text-[15px] font-semibold ${tone}`}>{formatBRL(e.amount)}</span>
-                    </Link>
-                    {canWrite ? (
-                      e.payId ? (
-                        <form action={togglePaidAction}>
-                          <input type="hidden" name="workspaceId" value={ctx.active.id} />
-                          <input type="hidden" name="id" value={e.payId} />
-                          <input type="hidden" name="paid" value="1" />
-                          <button aria-label={`${verb} ${e.title}`} className="h-9 rounded-full bg-brand px-3 text-[13px] font-semibold text-on-brand">
-                            {verb}
-                          </button>
-                        </form>
-                      ) : (
-                        <Link href={e.href} className="grid h-9 place-items-center rounded-full border border-border px-3 text-[13px] font-semibold text-brand">
-                          Ver fatura
-                        </Link>
-                      )
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          );
-        })
-      )}
-      <p className="text-[13px] text-ink-2">Ao tocar em {verb.toLowerCase()}, o lançamento é baixado com a data de hoje e o saldo da conta é atualizado.</p>
+                      </Link>
+                      <div className="flex shrink-0 flex-col items-end gap-1.5 md:flex-row md:items-center md:gap-4">
+                        <Link href={e.href} className={`num sensitive whitespace-nowrap text-[16px] ${tone}`}>{formatBRL(e.amount)}</Link>
+                        {canWrite ? (
+                          e.payId ? (
+                            <form action={togglePaidAction}>
+                              <input type="hidden" name="workspaceId" value={ctx.active.id} />
+                              <input type="hidden" name="id" value={e.payId} />
+                              <input type="hidden" name="paid" value="1" />
+                              <button aria-label={`${verb} ${e.title}`} className="h-8 rounded-full bg-brand px-3.5 text-[12px] font-semibold uppercase tracking-[0.4px] text-on-brand md:h-10 md:px-5 md:text-[13px]">
+                                {verb}
+                              </button>
+                            </form>
+                          ) : (
+                            <Link href={e.href} className="grid h-8 place-items-center whitespace-nowrap rounded-full border border-border px-3.5 text-[12px] font-semibold uppercase tracking-[0.4px] text-brand md:h-10 md:px-4 md:text-[13px]">
+                              Ver fatura
+                            </Link>
+                          )
+                        ) : null}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )
+          })
+        )}
+        <p className="border-t border-border px-4 py-4 text-[13px] text-ink-2 md:px-6">
+          Ao tocar em {verb.toLowerCase()}, o lançamento é baixado com a data de hoje e o saldo da conta é atualizado.
+        </p>
+      </section>
     </AppShell>
   );
 }
