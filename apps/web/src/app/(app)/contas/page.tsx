@@ -94,7 +94,7 @@ export default async function Page({
               <Plus size={22} aria-hidden />
             </Link>
           ) : null}
-          <Link href="/inicio" aria-label="Ver gráfico de despesas no Início" title="Gráficos" className={iconBtn}>
+          <Link href="/relatorios?aba=saldo" aria-label="Ver evolução do saldo em Relatórios" title="Gráficos" className={iconBtn}>
             <ChartLine size={20} aria-hidden />
           </Link>
           <details data-dropdown className="relative">

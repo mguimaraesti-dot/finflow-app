@@ -17,6 +17,9 @@
   --income: #66bb6a;
   --income-tint: rgba(102, 187, 106, 0.16);
   --expense: #ef5350;
+  /* Gráficos: receita em verde-azulado para separar do vermelho também para daltônicos (validado). */
+  --chart-income: #26a69a;
+  --chart-expense: #ef5350;
   --expense-tint: rgba(239, 83, 80, 0.16);
   --warning: #ff9800;
   --warning-tint: rgba(255, 152, 0, 0.16);
@@ -43,6 +46,8 @@
   --income: #2e7d32;
   --income-tint: #e8f5e9;
   --expense: #d32f2f;
+  --chart-income: #00897b;
+  --chart-expense: #d32f2f;
   --expense-tint: #fdecec;
   --warning: #b26a00;
   --warning-tint: #fff3e0;
@@ -70,6 +75,8 @@
     --income: #2e7d32;
     --income-tint: #e8f5e9;
     --expense: #d32f2f;
+  --chart-income: #00897b;
+  --chart-expense: #d32f2f;
     --expense-tint: #fdecec;
     --warning: #b26a00;
     --warning-tint: #fff3e0;

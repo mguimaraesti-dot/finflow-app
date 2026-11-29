@@ -176,3 +176,25 @@ export interface BudgetView {
   /** Último mês anterior com planejamento, para copiar. */
   copyFrom: string | null;
 }
+
+export interface MonthlyReport {
+  from: string;
+  to: string;
+  months: { month: string; income: number; expense: number; result: number; balance: number; projected: number }[];
+  totals: { income: number; expense: number; result: number; avgExpense: number };
+}
+
+export interface CategoryReportCategory {
+  id: string;
+  name: string;
+  icon: string | null;
+  color: string | null;
+}
+
+export interface CategoryReport {
+  from: string;
+  to: string;
+  kind: 'income' | 'expense';
+  total: number;
+  items: { category: CategoryReportCategory | null; total: number; count: number; children: { category: CategoryReportCategory; total: number; count: number }[] }[];
+}

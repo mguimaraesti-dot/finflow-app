@@ -72,8 +72,12 @@ Pontos que sustentam tudo:
   despesa (tabela `budgets`, com RLS). O gasto é derivado dos lançamentos do mês (pagos e pendentes,
   compras no cartão incluídas, subcategorias somadas na mãe). "Copiar de…" usa o último mês com
   planejamento e não sobrescreve valores já definidos.
+- Relatórios (`/relatorios`): por categoria (com subcategorias e média por mês), receitas x despesas
+  por mês e evolução do saldo, em períodos de 1, 3, 6 ou 12 meses (a API aceita até 24). Gráficos em
+  SVG próprio (`components/report-charts.tsx`), sem biblioteca. Nos gráficos a receita usa
+  `--chart-income` (verde-azulado), porque o par verde/vermelho do app não passa no teste de daltonismo.
 
-Testes: 57 em `shared` e 83 na API (integração contra Postgres real), todos passando.
+Testes: 59 em `shared` e 86 na API (integração contra Postgres real), todos passando.
 
 ## 5. Login com Google (Supabase Auth) — em produção desde 28/11/2026
 
@@ -186,7 +190,7 @@ pela migration `20261128000000`. Só nome e cor: logotipos são marcas de tercei
 | 3. Fundação técnica e publicação | Concluída |
 | 4. MVP | Concluída, incluindo login com Google |
 | 5. App mobile (mesma API) | Não iniciada |
-| Paridade com o Mobills | Em andamento: categorias e planejamento prontos; faltam relatórios, objetivos, tags e anexos, importar/exportar |
+| Paridade com o Mobills | Em andamento: categorias, planejamento e relatórios prontos; faltam objetivos, tags e anexos, importar/exportar |
 
 ## 8. Como trabalhar no repositório
 

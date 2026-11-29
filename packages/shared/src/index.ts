@@ -8,3 +8,4 @@ export * from './transfers.js';
 export * from './whatsapp.js';
 export * from './categories.js';
 export * from './budgets.js';
+export * from './reports.js';
