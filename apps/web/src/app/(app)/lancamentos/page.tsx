@@ -27,6 +27,7 @@ import { Modal } from '@/components/modal';
 import { TransactionForm } from '@/components/transaction-form';
 import { WhatsappMark } from '@/components/whatsapp-mark';
 import { AppShell } from '@/components/app-shell';
+import { SummaryCard } from '@/components/summary-card';
 import { CategoryIcon, type IconSpecial } from '@/components/category-icon';
 import { TransactionsTable, type Row } from '@/components/transactions-table';
 import { api, ApiError } from '@/lib/api';
@@ -148,21 +149,6 @@ function endOfDayBalances(items: TransactionItem[], accounts: AccountSummary[], 
     }
   }
   return out;
-}
-
-function SummaryCard({ label, value, color, icon: Icon, href }: { label: string; value: number; color: string; icon: typeof ArrowUp; href: string }) {
-  return (
-    <Link href={href} className="flex items-center gap-2.5 rounded-[20px] bg-surface p-3 md:gap-4 md:rounded-[25px] md:p-5 shadow-[0_2px_1px_-1px_rgba(0,0,0,.2),0_1px_1px_0_rgba(0,0,0,.14),0_1px_3px_0_rgba(0,0,0,.12)] hover:bg-surface-2/50">
-      <span className={`grid size-9 shrink-0 place-items-center rounded-full text-white md:size-[46px] ${color}`} aria-hidden>
-        <Icon size={20} strokeWidth={2.25} />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[12px] text-ink-2 md:text-[15px] lg:text-[18px]" style={{ fontFamily: 'var(--font-heading)' }}>{label}</span>
-        <span className={`num block truncate text-[15px] font-medium md:text-[18px] lg:text-[22px] ${value < 0 ? 'text-expense' : ''}`}>{formatBRL(value)}</span>
-      </span>
-      <ChevronRight size={18} className="hidden shrink-0 self-start text-ink-2 md:block" aria-hidden />
-    </Link>
-  );
 }
 
 const iconBtn = 'grid size-12 cursor-pointer list-none place-items-center rounded-full bg-surface text-ink hover:bg-surface-2';
@@ -431,11 +417,14 @@ export default async function Page({
         </p>
       ) : null}
 
-      <section className="hidden grid-cols-2 gap-2.5 md:grid md:gap-4 xl:grid-cols-4 max-xl:[&>*:last-child:nth-child(odd)]:col-span-2">
-        {summary.map((c) => (
-          <SummaryCard key={c.label} {...c} />
-        ))}
-      </section>
+      {/* Quatro lado a lado só quando cabem; senão 2×2 (valores nunca cortados). */}
+      <div className="@container hidden md:block">
+        <section className="grid grid-cols-2 gap-4 @[1100px]:grid-cols-4 @max-[1099px]:[&>*:last-child:nth-child(odd)]:col-span-2">
+          {summary.map((c) => (
+            <SummaryCard key={c.label} {...c} />
+          ))}
+        </section>
+      </div>
 
       <section className="overflow-visible rounded-[25px] bg-surface shadow-[0_2px_1px_-1px_rgba(0,0,0,.2),0_1px_1px_0_rgba(0,0,0,.14),0_1px_3px_0_rgba(0,0,0,.12)]">
         <nav aria-label="Mês" className="flex items-center justify-center gap-6 px-4 py-5">

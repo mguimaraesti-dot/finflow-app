@@ -28,10 +28,10 @@ interface Tile {
 
 function Stat({ label, value, icon: Icon, hint }: { label: string; value: string; icon: LucideIcon; hint?: string }) {
   return (
-    <div className={`flex items-center gap-3 rounded-[25px] bg-surface p-5 ${shadow}`}>
+    <div className={`@container flex items-center gap-3 rounded-[25px] bg-surface p-5 ${shadow}`}>
       <div className="min-w-0 flex-1">
         <p className="truncate text-[15px] text-ink-2" style={{ fontFamily: 'var(--font-heading)' }}>{label}</p>
-        <p className="num sensitive truncate text-[22px] font-medium">{value}</p>
+        <p className="num sensitive truncate text-[clamp(15px,calc((100cqi_-_110px)/7.8),22px)] font-medium" title={value}>{value}</p>
         {hint ? <p className="truncate text-[12px] text-ink-2">{hint}</p> : null}
       </div>
       <span className="grid size-[52px] shrink-0 place-items-center rounded-full bg-credit text-white" aria-hidden>

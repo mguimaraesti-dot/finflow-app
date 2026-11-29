@@ -4,6 +4,7 @@ import { CircleAlert, CircleCheck, Clock, Scale, type LucideIcon } from 'lucide-
 import { addDays, formatBRL } from '@finflow/shared';
 import { togglePaidAction } from '@/app/transaction-actions';
 import { AppShell } from '@/components/app-shell';
+import { SummaryCard } from '@/components/summary-card';
 import { CategoryIcon } from '@/components/category-icon';
 import { shortDate } from '@/components/invoice-status';
 import { api } from '@/lib/api';
@@ -120,19 +121,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
         </nav>
       </div>
 
-      <section aria-label="Resumo" className="grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-4 max-md:[&>*:last-child]:col-span-2">
-        {cards.map(({ label, value, color, icon: Icon, red }) => (
-          <div key={label} className={`flex items-center gap-2.5 rounded-[20px] bg-surface p-3 md:gap-4 md:rounded-[25px] md:p-5 ${shadow}`}>
-            <span className={`grid size-9 shrink-0 place-items-center rounded-full text-white md:size-[46px] ${color}`} aria-hidden>
-              <Icon size={20} strokeWidth={2} />
-            </span>
-            <span className="min-w-0">
-              <span className="block truncate text-[12px] text-ink-2 md:text-[15px]" style={{ fontFamily: 'var(--font-heading)' }}>{label}</span>
-              <span className={`num sensitive block truncate text-[15px] font-medium md:text-[20px] ${red ? 'text-expense' : ''}`}>{formatBRL(value)}</span>
-            </span>
-          </div>
+      <div className="@container">
+      <section aria-label="Resumo" className="grid grid-cols-2 gap-2.5 md:gap-4 @[760px]:grid-cols-3 @max-[759px]:[&>*:last-child]:col-span-2">
+        {cards.map(({ label, value, color, icon, red }) => (
+          <SummaryCard key={label} label={label} value={value} color={color} icon={icon} tone={red ? 'text-expense' : undefined} />
         ))}
       </section>
+      </div>
 
       <section className={`overflow-hidden rounded-[25px] bg-surface ${shadow}`}>
         {entries.length === 0 ? (

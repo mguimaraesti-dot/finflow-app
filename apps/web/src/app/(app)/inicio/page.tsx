@@ -18,6 +18,7 @@ import { ACCOUNT_TYPE_LABELS, formatBRL, isValidMonth, shiftMonth, todayIn, type
 import { setHomeWidgetsAction } from '@/app/actions';
 import { AccountIcon } from '@/components/account-icon';
 import { AppShell } from '@/components/app-shell';
+import { SummaryCard } from '@/components/summary-card';
 import { HideValuesButton } from '@/components/hide-values';
 import { CategoryDonut, categorySlices } from '@/components/category-donut';
 import { CategoryIcon } from '@/components/category-icon';
@@ -63,21 +64,6 @@ function Empty({ icon: Icon, title, hint, cta }: { icon: LucideIcon; title: stri
         </Link>
       ) : null}
     </div>
-  );
-}
-
-function Stat({ label, value, icon: Icon, color, href }: { label: string; value: number; icon: LucideIcon; color: string; href: string }) {
-  return (
-    <Link href={href} className={`flex items-center gap-2.5 rounded-[20px] bg-surface p-3 md:gap-4 md:rounded-[25px] md:p-5 ${shadow} hover:bg-surface-2/50`}>
-      <span className={`grid size-9 shrink-0 place-items-center rounded-full text-white md:size-[46px] ${color}`} aria-hidden>
-        <Icon size={20} strokeWidth={2.25} />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[12px] text-ink-2 md:text-[15px]" style={{ fontFamily: 'var(--font-heading)' }}>{label}</span>
-        <span className={`num sensitive block truncate text-[15px] font-medium md:text-[clamp(15px,1.25vw,20px)] ${value < 0 ? 'text-expense' : ''}`}>{formatBRL(value)}</span>
-      </span>
-      <ChevronRight size={18} className="hidden shrink-0 self-start text-ink-2 md:block" aria-hidden />
-    </Link>
   );
 }
 
@@ -431,12 +417,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
 
         <h1 className="hidden text-[26px] font-medium md:block" style={{ fontFamily: 'var(--font-heading)' }}>Dashboard</h1>
 
-        <section aria-label="Resumo do mês" className="hidden grid-cols-2 gap-2.5 md:grid md:gap-4 xl:grid-cols-4">
-          <Stat label={balanceLabel} value={balance} icon={Landmark} color="bg-balance" href="/contas" />
-          <Stat label="Receitas" value={income} icon={ArrowUp} color="bg-income" href={`/lancamentos?mes=${month}&filtro=receitas`} />
-          <Stat label="Despesas" value={expense} icon={ArrowDown} color="bg-expense" href={`/lancamentos?mes=${month}&filtro=despesas`} />
-          <Stat label="Cartão de crédito" value={cardSpend} icon={CreditCard} color="bg-credit" href="/cartoes" />
+        <div className="@container hidden md:block">
+        <section aria-label="Resumo do mês" className="grid grid-cols-2 gap-4 @[1100px]:grid-cols-4">
+          <SummaryCard label={balanceLabel} value={balance} icon={Landmark} color="bg-balance" href="/contas" />
+          <SummaryCard label="Receitas" value={income} icon={ArrowUp} color="bg-income" href={`/lancamentos?mes=${month}&filtro=receitas`} />
+          <SummaryCard label="Despesas" value={expense} icon={ArrowDown} color="bg-expense" href={`/lancamentos?mes=${month}&filtro=despesas`} />
+          <SummaryCard label="Cartão de crédito" value={cardSpend} icon={CreditCard} color="bg-credit" href="/cartoes" />
         </section>
+        </div>
 
         {/* Celular: uma coluna na ordem de importância; computador: duas colunas como no painel. */}
         <div className="flex flex-col gap-5 lg:hidden">
