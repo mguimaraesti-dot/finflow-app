@@ -31,7 +31,8 @@ export type WhatsappCommand =
   | { type: 'link'; code: string }
   | { type: 'undo' }
   | { type: 'help' }
-  | { type: 'balance' }
+  | { type: 'balance'; space: string | null }
+  | { type: 'useSpace'; space: string }
   | { type: 'entry' };
 
 export function normalizeText(value: string): string {
@@ -48,7 +49,10 @@ export function detectCommand(text: string): WhatsappCommand {
   if (link) return { type: 'link', code: link[1]! };
   if (/^(desfazer|cancelar|apagar)$/.test(t)) return { type: 'undo' };
   if (/^(ajuda|help|oi|ola|menu|\?)$/.test(t)) return { type: 'help' };
-  if (/^saldos?$/.test(t)) return { type: 'balance' };
+  const balance = /^saldos?(?:\s+(?:do|da|no|na)?\s*(.+))?$/.exec(t);
+  if (balance) return { type: 'balance', space: balance[1]?.trim() || null };
+  const use = /^(?:usar|padrao|lancar no|lancar na|mudar para)\s+(?:(?:o|a|espaco)\s+)*(.+)$/.exec(t);
+  if (use) return { type: 'useSpace', space: use[1]!.trim() };
   return { type: 'entry' };
 }
 
@@ -323,4 +327,51 @@ export function spokenNumbersToDigits(text: string): string {
     .join('')
     .replace(/(\d+)\s*(?:reais|real)\s+e\s+(\d{1,2})\s*centavos?/gi, (_, r: string, c: string) => `${r},${c.padStart(2, '0')} reais`)
     .replace(/(^|\s)(\d{1,2})\s*centavos?/gi, (_, sp: string, c: string) => `${sp}0,${c.padStart(2, '0')}`);
+}
+
+// ---------- Espaço (Pessoal / Casal) ----------
+
+export interface SpaceRef {
+  id: string;
+  name: string;
+  type: 'personal' | 'shared';
+}
+
+/** Acha o espaço pelo nome exato ou pelos apelidos "pessoal" / "casal" (quando só há um desse tipo). */
+export function findSpace(word: string, spaces: SpaceRef[]): SpaceRef | null {
+  const w = normalizeText(word);
+  const byName = spaces.find((s) => normalizeText(s.name) === w);
+  if (byName) return byName;
+  const alias = (type: SpaceRef['type']) => {
+    const list = spaces.filter((s) => s.type === type);
+    return list.length === 1 ? list[0]! : null;
+  };
+  if (['pessoal', 'meu', 'minha', 'individual'].includes(w)) return alias('personal');
+  if (['casal', 'compartilhado', 'nosso', 'nossa', 'familia'].includes(w)) return alias('shared');
+  return null;
+}
+
+/**
+ * Espaço citado na mensagem ("Mercado 85 casal", "no espaço Casal") e o texto sem essa palavra.
+ * Nomes de espaço vêm antes dos apelidos; o mais longo primeiro.
+ */
+export function detectSpace(text: string, spaces: SpaceRef[]): { space: SpaceRef | null; text: string } {
+  if (spaces.length < 2) return { space: null, text };
+  let original = text;
+  let norm = alignedNormalize(original);
+  const candidates = [
+    ...[...spaces].sort((a, b) => b.name.length - a.name.length).map((s) => normalizeText(s.name)),
+    'pessoal', 'individual', 'casal', 'compartilhado', 'familia',
+  ];
+  for (const word of candidates) {
+    const m = findPhrase(norm, word);
+    if (!m) continue;
+    const space = findSpace(word, spaces);
+    if (!space) continue;
+    // Leva junto "no espaço"/"do"/"no" logo antes, para não sobrar na descrição.
+    [original, norm] = cut(original, norm, m);
+    original = original.replace(/\s+(?:no|na|do|da|pro|pra|para o|para a)?\s*(?:espa[cç]o)?\s*$/i, (x) => (x.trim() ? ' ' : x));
+    return { space, text: original.replace(/\s+/g, ' ').trim() };
+  }
+  return { space: null, text };
 }

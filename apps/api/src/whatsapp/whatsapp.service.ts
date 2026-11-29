@@ -1,7 +1,7 @@
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@finflow/db';
-import { detectCommand, formatBRL, parseEntryMessage, spokenNumbersToDigits, todayIn, type ParsedMessage } from '@finflow/shared';
+import { detectCommand, detectSpace, findSpace, formatBRL, parseEntryMessage, spokenNumbersToDigits, todayIn, type ParsedMessage, type SpaceRef } from '@finflow/shared';
 import { AccountsService } from '../accounts/accounts.service';
 import { AuditService } from '../common/audit.service';
 import { PrismaService } from '../common/prisma.service';
@@ -44,8 +44,9 @@ export const HELP = [
   '• *Netflix 55,90 nubank* (escolhe a conta)',
   '• *Dentista 200 05/12* (data futura fica pendente)',
   '• *Salário 5000* ou *Reembolso 80 receita*',
+  '• *Mercado 85 casal* (lança no espaço Casal)',
   '',
-  'Também entendo *saldo*, *desfazer* (apaga o último lançamento) e *ajuda*.',
+  'Também entendo *saldo* (ou *saldo casal*), *usar casal* / *usar pessoal* (muda o espaço padrão), *desfazer* (apaga o último lançamento) e *ajuda*.',
 ].join('\n');
 
 function maskPhone(phone: string) {
@@ -257,8 +258,35 @@ export class WhatsappService {
     const base = { userId: link.userId };
     if (cmd.type === 'help') return { ...base, reply: HELP, outcome: 'command' };
     if (cmd.type === 'undo') return { ...base, reply: await this.undo(link), outcome: 'command' };
-    if (cmd.type === 'balance') return { ...base, reply: await this.balance(link.userId, link.workspaceId), outcome: 'command' };
-    return { ...base, ...(await this.entry(link, text)) };
+    const spaces = await this.spaces(link.userId);
+    if (cmd.type === 'balance') {
+      const target = cmd.space ? findSpace(cmd.space, spaces) : null;
+      if (cmd.space && !target) return { ...base, reply: this.unknownSpace(cmd.space, spaces), outcome: 'error' };
+      return { ...base, reply: await this.balance(link.userId, target?.id ?? link.workspaceId, spaces), outcome: 'command' };
+    }
+    if (cmd.type === 'useSpace') {
+      const target = findSpace(cmd.space, spaces);
+      if (!target) return { ...base, reply: this.unknownSpace(cmd.space, spaces), outcome: 'error' };
+      await this.prisma.client.whatsappLink.update({ where: { id: link.id }, data: { workspaceId: target.id, accountId: null } });
+      return { ...base, reply: `👍 Pronto: a partir de agora os lançamentos vão para *${target.name}*.`, outcome: 'command' };
+    }
+    return { ...base, ...(await this.entry(link, text, spaces)) };
+  }
+
+  /** Espaços em que a pessoa pode lançar (dono ou editor). */
+  private async spaces(userId: string): Promise<SpaceRef[]> {
+    const rows = await this.prisma.asUser(userId, (tx) =>
+      tx.membership.findMany({
+        where: { userId, role: { in: ['owner', 'editor'] } },
+        select: { workspace: { select: { id: true, name: true, type: true } } },
+        orderBy: { createdAt: 'asc' },
+      }),
+    );
+    return rows.map((r) => ({ id: r.workspace.id, name: r.workspace.name, type: r.workspace.type as SpaceRef['type'] }));
+  }
+
+  private unknownSpace(word: string, spaces: SpaceRef[]) {
+    return `Não achei o espaço "${word}". Seus espaços: ${spaces.map((s) => `*${s.name}*`).join(', ')}.`;
   }
 
   /** Últimas mensagens da pessoa, com o estado atual do lançamento criado. */
@@ -317,9 +345,12 @@ export class WhatsappService {
     const id = link.lastTransactionId;
     let description = 'lançamento';
     try {
-      const t = await this.transactions.get(link.userId, link.workspaceId, id);
+      // O último lançamento pode ter ido para outro espaço ("... casal").
+      const where = await this.prisma.asUser(link.userId, (tx) => tx.transaction.findUnique({ where: { id }, select: { workspaceId: true } }));
+      const ws = where?.workspaceId ?? link.workspaceId;
+      const t = await this.transactions.get(link.userId, ws, id);
       description = `${t.description} · ${formatBRL(t.amount)}`;
-      await this.transactions.remove(link.userId, link.workspaceId, id, 'this');
+      await this.transactions.remove(link.userId, ws, id, 'this');
     } catch (e) {
       if (!(e instanceof NotFoundException)) throw e;
     }
@@ -327,25 +358,30 @@ export class WhatsappService {
     return `↩️ Desfeito: ${description}.`;
   }
 
-  private async balance(userId: string, workspaceId: string): Promise<string> {
+  private async balance(userId: string, workspaceId: string, spaces: SpaceRef[] = []): Promise<string> {
     const list = await this.accounts.list(userId, workspaceId, {});
+    const spaceName = spaces.length > 1 ? spaces.find((x) => x.id === workspaceId)?.name : undefined;
     if (list.length === 0) return 'Você ainda não tem contas cadastradas no FinFlow.';
     const total = list.filter((a) => a.includeInTotal).reduce((s, a) => s + a.currentBalance, 0);
     const lines = list.map((a) => `• ${a.name}: ${formatBRL(a.currentBalance)}`);
-    return [`💰 *Saldo geral: ${formatBRL(total)}*`, '', ...lines].join('\n');
+    return [`💰 *Saldo geral${spaceName ? ` (${spaceName})` : ''}: ${formatBRL(total)}*`, '', ...lines].join('\n');
   }
 
   private async entry(
     link: { id: string; userId: string; workspaceId: string; accountId: string | null },
-    text: string,
+    message: string,
+    spaces: SpaceRef[],
   ): Promise<{ reply: string; outcome: Outcome; transactionId?: string }> {
+    // "Mercado 85 casal": o espaço citado vale só para esta mensagem; sem citar, vai para o padrão.
+    const { space: mentioned, text } = detectSpace(message, spaces);
+    const workspaceId = mentioned?.id ?? link.workspaceId;
     const ctx = await this.prisma.asUser(link.userId, async (tx) => {
-      const ws = await requireWorkspace(tx, link.workspaceId);
+      const ws = await requireWorkspace(tx, workspaceId);
       const [categories, accounts] = await Promise.all([
-        tx.category.findMany({ where: { workspaceId: link.workspaceId, archivedAt: null }, select: { id: true, name: true, kind: true }, orderBy: { createdAt: 'asc' } }),
-        tx.account.findMany({ where: { workspaceId: link.workspaceId, archivedAt: null }, select: { id: true, name: true, type: true }, orderBy: { createdAt: 'asc' } }),
+        tx.category.findMany({ where: { workspaceId, archivedAt: null }, select: { id: true, name: true, kind: true }, orderBy: { createdAt: 'asc' } }),
+        tx.account.findMany({ where: { workspaceId, archivedAt: null }, select: { id: true, name: true, type: true }, orderBy: { createdAt: 'asc' } }),
       ]);
-      return { today: todayIn(ws.timezone), categories, accounts };
+      return { today: todayIn(ws.timezone), categories, accounts, spaceName: ws.name };
     });
 
     const parsed = parseEntryMessage(text, ctx);
@@ -356,14 +392,14 @@ export class WhatsappService {
     const p: ParsedMessage = parsed.data;
     const account =
       ctx.accounts.find((a) => a.id === p.accountId) ??
-      ctx.accounts.find((a) => a.id === link.accountId) ??
+      (workspaceId === link.workspaceId ? ctx.accounts.find((a) => a.id === link.accountId) : undefined) ??
       ctx.accounts.find((a) => a.type === 'checking') ??
       ctx.accounts[0];
-    if (!account) return { reply: 'Cadastre uma conta no FinFlow antes de lançar pelo WhatsApp.', outcome: 'error' };
+    if (!account) return { reply: `Cadastre uma conta no espaço *${ctx.spaceName}* antes de lançar pelo WhatsApp.`, outcome: 'error' };
 
     const created = await this.transactions.create(
       link.userId,
-      link.workspaceId,
+      workspaceId,
       {
         kind: p.kind,
         amount: p.amount,
@@ -385,7 +421,7 @@ export class WhatsappService {
     const reply = [
       `✅ ${isIncome ? 'Receita' : 'Despesa'} lançada`,
       `*${p.description}* · ${isIncome ? '' : '-'}${formatBRL(p.amount)}`,
-      `${p.categoryName ?? 'Sem categoria'} · ${account.name} · ${shortDate(p.date, ctx.today)} · ${status}`,
+      `${spaces.length > 1 ? `${ctx.spaceName} · ` : ''}${p.categoryName ?? 'Sem categoria'} · ${account.name} · ${shortDate(p.date, ctx.today)} · ${status}`,
       '',
       'Errou? Responda *desfazer*.',
     ].join('\n');

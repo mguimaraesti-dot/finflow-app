@@ -107,7 +107,10 @@ describe('detectCommand', () => {
     expect(detectCommand('Vincular: 123456')).toEqual({ type: 'link', code: '123456' });
     expect(detectCommand('Desfazer')).toEqual({ type: 'undo' });
     expect(detectCommand('ajuda')).toEqual({ type: 'help' });
-    expect(detectCommand('Saldo')).toEqual({ type: 'balance' });
+    expect(detectCommand('Saldo')).toEqual({ type: 'balance', space: null });
+    expect(detectCommand('saldo do casal')).toEqual({ type: 'balance', space: 'casal' });
+    expect(detectCommand('Usar casal')).toEqual({ type: 'useSpace', space: 'casal' });
+    expect(detectCommand('usar o espaço Pessoal')).toEqual({ type: 'useSpace', space: 'pessoal' });
     expect(detectCommand('Combustível 100')).toEqual({ type: 'entry' });
   });
 });
@@ -131,5 +134,21 @@ describe('spokenNumbersToDigits', () => {
     const { spokenNumbersToDigits: s } = await import('./whatsapp.js');
     expect(parse(s('Gastei cinquenta reais no mercado ontem.'))).toMatchObject({ amount: 5000, categoryId: 'c-super', date: '2026-11-27', description: 'Mercado' });
     expect(parse(s('Paguei a conta de luz, cento e cinquenta e nove reais e noventa centavos.'))).toMatchObject({ amount: 15990, categoryId: 'c-casa' });
+  });
+});
+
+describe('detectSpace', () => {
+  it('acha o espaço pelo nome ou apelido e tira da mensagem', async () => {
+    const { detectSpace: d } = await import('./whatsapp.js');
+    const spaces = [
+      { id: 'p', name: 'Pessoal', type: 'personal' as const },
+      { id: 'c', name: 'Marcelo e Paula', type: 'shared' as const },
+    ];
+    expect(d('Mercado 85 casal', spaces)).toEqual({ space: spaces[1], text: 'Mercado 85' });
+    expect(d('Mercado 85 no casal', spaces)).toEqual({ space: spaces[1], text: 'Mercado 85' });
+    expect(d('Pessoal: uber 23', spaces)).toEqual({ space: spaces[0], text: ': uber 23' });
+    expect(d('Farmácia 30 marcelo e paula', spaces)).toEqual({ space: spaces[1], text: 'Farmácia 30' });
+    expect(d('Mercado 85', spaces)).toEqual({ space: null, text: 'Mercado 85' });
+    expect(d('Mercado 85 casal', [spaces[0]!])).toEqual({ space: null, text: 'Mercado 85 casal' });
   });
 });

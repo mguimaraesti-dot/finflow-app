@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { CheckCircle2, CircleAlert, MessageCircle, Undo2 } from 'lucide-react';
-import { whatsappUnlinkAction } from '@/app/whatsapp-actions';
+import { switchWorkspaceAction } from '@/app/actions';
+import { whatsappSpaceAction, whatsappUnlinkAction } from '@/app/whatsapp-actions';
 import { AppShell } from '@/components/app-shell';
 import { api } from '@/lib/api';
 import { getContext } from '@/lib/session';
@@ -53,21 +54,27 @@ const EXAMPLES: [string, string][] = [
   ['Salário 5000', 'Receita em Salário'],
   ['🎤 áudio: “gastei cinquenta no mercado”', 'Áudio vira texto e é lançado do mesmo jeito'],
   ['Reembolso 80 receita', 'Receita em Outros'],
+  ['Mercado 85 casal', 'Lança no espaço Casal (ou “pessoal” para o seu)'],
+  ['usar casal', 'Muda o espaço padrão das próximas mensagens'],
   ['desfazer', 'Apaga o último lançamento feito pelo WhatsApp'],
   ['saldo', 'Responde com o saldo das contas'],
 ];
 
 export default async function Page() {
   const ctx = await getContext('/whatsapp');
-  const [status, accounts, received] = await Promise.all([
+  const [status, received] = await Promise.all([
     api<Status>('/me/whatsapp', { returnTo: '/whatsapp' }),
-    api<AccountSummary[]>(`/workspaces/${ctx.active.id}/accounts`, { returnTo: '/whatsapp' }),
     api<Received[]>('/me/whatsapp/messages', { returnTo: '/whatsapp' }),
   ]);
+  // Conta padrão: contas do espaço padrão do WhatsApp (ou do espaço ativo, antes de conectar).
+  const destinationId = status.link?.workspace?.id ?? ctx.active.id;
+  const accounts = await api<AccountSummary[]>(`/workspaces/${destinationId}/accounts`, { returnTo: '/whatsapp' });
+  const writable = ctx.workspaces.filter((w) => w.role === 'owner' || w.role === 'editor');
+  const spaceName = (id: string) => ctx.workspaces.find((w) => w.id === id)?.name ?? 'outro espaço';
   const canWrite = ctx.active.role === 'owner' || ctx.active.role === 'editor';
   const options = accounts.map((a) => ({ id: a.id, name: a.name }));
   const link = status.link;
-  const sameSpace = link?.workspace?.id === ctx.active.id;
+
 
   return (
     <AppShell {...ctx} current="/whatsapp">
@@ -101,28 +108,42 @@ export default async function Page() {
                   <button className="h-11 rounded-full border border-border px-5 text-[13px] font-semibold uppercase tracking-[0.4px] text-expense hover:bg-expense-tint">Desconectar</button>
                 </form>
               </div>
-              <p className="text-[14px]">
-                Os lançamentos vão para o espaço <strong>{link.workspace?.name ?? '—'}</strong>
-                {link.account ? (
-                  <>
-                    , na conta <strong>{link.account.name}</strong> quando a mensagem não disser outra
-                  </>
-                ) : (
-                  ', na primeira conta corrente quando a mensagem não disser outra'
-                )}
-                .
+              {writable.length > 1 ? (
+                <div className="flex flex-col gap-2">
+                  <p className="text-[14px] font-semibold">Espaço padrão</p>
+                  <div role="radiogroup" aria-label="Espaço padrão" className="flex flex-wrap gap-2">
+                    {writable.map((w) => (
+                      <form key={w.id} action={whatsappSpaceAction}>
+                        <input type="hidden" name="workspaceId" value={w.id} />
+                        <button
+                          role="radio"
+                          aria-checked={link.workspace?.id === w.id}
+                          className="h-10 rounded-full border border-border px-5 text-[14px] font-semibold text-ink-2 aria-checked:border-brand aria-checked:bg-brand aria-checked:text-on-brand"
+                        >
+                          {w.name}
+                        </button>
+                      </form>
+                    ))}
+                  </div>
+                  <p className="text-[13px] text-ink-2">
+                    Para lançar no outro espaço sem mudar o padrão, escreva o nome dele na mensagem: “Mercado 85 casal” ou “Uber 23 pessoal”.
+                  </p>
+                </div>
+              ) : (
+                <p className="text-[14px]">
+                  Os lançamentos vão para o espaço <strong>{link.workspace?.name ?? '—'}</strong>.
+                </p>
+              )}
+              <p className="text-[14px] text-ink-2">
+                Conta usada quando a mensagem não diz qual: <strong className="text-ink">{link.account?.name ?? 'automática (primeira conta corrente)'}</strong>.
               </p>
               {status.number ? <p className="text-[14px] text-ink-2">Número do FinFlow: <span className="num font-semibold text-ink">{status.number}</span></p> : null}
-              {canWrite ? (
-                <details className="rounded-[16px] border border-border px-4 py-3">
-                  <summary className="cursor-pointer text-[14px] font-semibold text-brand">
-                    {sameSpace ? 'Mudar a conta padrão' : `Usar o espaço ${ctx.active.name}`}
-                  </summary>
-                  <div className="pt-4">
-                    <DestinationForm workspaceId={ctx.active.id} accounts={options} accountId={sameSpace ? link.account?.id ?? null : null} />
-                  </div>
-                </details>
-              ) : null}
+              <details className="rounded-[16px] border border-border px-4 py-3">
+                <summary className="cursor-pointer text-[14px] font-semibold text-brand">Mudar a conta padrão</summary>
+                <div className="pt-4">
+                  <DestinationForm workspaceId={destinationId} accounts={options} accountId={link.account?.id ?? null} />
+                </div>
+              </details>
               <MetaCheck />
             </>
           ) : canWrite ? (
@@ -136,7 +157,7 @@ export default async function Page() {
                 <li>Pronto: é só mandar seus gastos, como “Combustível 100”.</li>
               </ol>
               <p className="text-[14px]">
-                Os lançamentos vão para o espaço <strong>{ctx.active.name}</strong>. Para usar outro, troque o espaço no topo antes de gerar o código.
+                Os lançamentos vão para o espaço <strong>{ctx.active.name}</strong>. Depois de conectar, dá para mudar o espaço padrão ou escrever “casal” / “pessoal” na própria mensagem.
               </p>
               <ConnectForm workspaceId={ctx.active.id} accounts={options} number={status.number} />
               <MetaCheck />
@@ -178,9 +199,17 @@ export default async function Page() {
                           <p className="text-[13px] text-ink-2">{lines[0] ?? ''}</p>
                         )}
                         {t && !t.deleted ? (
-                          <Link href={`/lancamentos?mes=${t.date.slice(0, 7)}&editar=${t.id}`} className="text-[13px] font-semibold text-brand">
-                            Ver ou corrigir
-                          </Link>
+                          t.workspaceId === ctx.active.id ? (
+                            <Link href={`/lancamentos?mes=${t.date.slice(0, 7)}&editar=${t.id}`} className="text-[13px] font-semibold text-brand">
+                              Ver ou corrigir
+                            </Link>
+                          ) : (
+                            <form action={switchWorkspaceAction}>
+                              <input type="hidden" name="workspaceId" value={t.workspaceId} />
+                              <input type="hidden" name="next" value={`/lancamentos?mes=${t.date.slice(0, 7)}&editar=${t.id}`} />
+                              <button className="text-[13px] font-semibold text-brand">Ver ou corrigir em {spaceName(t.workspaceId)}</button>
+                            </form>
+                          )
                         ) : t?.deleted ? (
                           <span className="text-[12px] text-ink-2">Desfeito</span>
                         ) : null}

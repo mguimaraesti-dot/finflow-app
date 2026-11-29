@@ -60,3 +60,10 @@ export async function whatsappMetaCheckAction(_: FormState): Promise<FormState> 
     return failure(e);
   }
 }
+
+/** Espaço padrão dos lançamentos pelo WhatsApp (a conta padrão volta para "automática"). */
+export async function whatsappSpaceAction(form: FormData) {
+  const workspaceId = form.get('workspaceId')?.toString() ?? '';
+  await api('/me/whatsapp', { method: 'PATCH', body: { workspaceId, accountId: null } });
+  revalidatePath('/whatsapp');
+}

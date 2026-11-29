@@ -245,4 +245,29 @@ describe('webhook do WhatsApp', () => {
     expect(sent[0]!.body).toContain('não está conectado');
     expect(download).not.toHaveBeenCalled();
   });
+
+  it('casal ou pessoal: espaço citado na mensagem, padrão com "usar", saldo e desfazer no espaço certo', async () => {
+    const ana = await registerUser(app, 'Ana');
+    await account(ana, 'Nubank');
+    const casal = (await api(app, ana).post('/workspaces', { name: 'Casal' }).expect(201)).body.id as string;
+    await api(app, ana).post(`/workspaces/${casal}/accounts`, { name: 'Conjunta', type: 'checking', initialBalance: 50000 }).expect(201);
+    await connect(ana, '5511988887777');
+
+    expect(await say('5511988887777', 'Mercado 85 casal')).toContain('Casal · Supermercado · Conjunta');
+    const first = await owner.transaction.findFirstOrThrow({ where: { description: 'Mercado' } });
+    expect(first.workspaceId).toBe(casal);
+
+    expect(await say('5511988887777', 'Uber 23')).toContain('Pessoal · Transporte · Nubank');
+
+    expect(await say('5511988887777', 'usar casal')).toContain('vão para *Casal*');
+    expect(await say('5511988887777', 'Farmácia 30')).toContain('Casal · Saúde · Conjunta');
+    expect(await say('5511988887777', 'Padaria 12 pessoal')).toContain('Pessoal · Alimentação · Nubank');
+
+    // desfazer apaga no espaço onde o último lançamento foi parar (Pessoal), não no padrão (Casal).
+    expect(await say('5511988887777', 'desfazer')).toContain('Desfeito: Padaria');
+    expect((await owner.transaction.findFirstOrThrow({ where: { description: 'Padaria' } })).deletedAt).not.toBeNull();
+
+    expect(await say('5511988887777', 'saldo pessoal')).toContain('Saldo geral (Pessoal): R$ 977,00');
+    expect(await say('5511988887777', 'usar trabalho')).toContain('Não achei o espaço');
+  });
 });

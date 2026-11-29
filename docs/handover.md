@@ -141,6 +141,10 @@ pela migration `20261128000000`. Só nome e cor: logotipos são marcas de tercei
     `WHATSAPP_PHONE_NUMBER_ID`/`WHATSAPP_DISPLAY_NUMBER`/`WHATSAPP_BUSINESS_ACCOUNT_ID`.
   - Política de privacidade pública em `/privacidade` (exigida para publicar o app).
   - A API registra no log verificações e webhooks recusados (motivo, sem expor segredos).
+- **Pessoal ou Casal:** o número tem um espaço padrão (página WhatsApp ou "usar casal"/"usar pessoal").
+  Citar o espaço na mensagem ("Mercado 85 casal", nome do espaço ou apelidos pessoal/casal) lança só
+  aquela mensagem lá (`detectSpace`). "saldo casal" mostra o saldo do outro espaço; "desfazer" apaga
+  no espaço onde o último lançamento caiu.
 - **Áudio:** mensagens de áudio de números conectados são baixadas da Meta (`/{media-id}`) e
   transcritas pela Groq (Whisper, `GROQ_API_KEY`, plano gratuito, `language=pt`). Valores falados por
   extenso viram dígitos (`spokenNumbersToDigits`) e o texto segue o mesmo caminho de uma mensagem

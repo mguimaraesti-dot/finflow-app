@@ -94,8 +94,10 @@ export async function switchWorkspaceAction(form: FormData) {
   if (/^[0-9a-f-]{36}$/i.test(id)) {
     (await cookies()).set(WORKSPACE_COOKIE, id, { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 365 * 86400 });
   }
+  // "next" leva direto a um lançamento do outro espaço (ex.: corrigir algo vindo do WhatsApp).
+  const next = form.get('next')?.toString();
   const back = (await headers()).get('referer');
-  redirect(safeNext(back ? new URL(back).pathname : null));
+  redirect(safeNext(next || (back ? new URL(back).pathname : null)));
 }
 
 export async function createSharedWorkspaceAction(_: FormState, form: FormData): Promise<FormState> {
