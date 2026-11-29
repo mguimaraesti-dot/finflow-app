@@ -159,9 +159,10 @@ pela migration `20261128000000`. Só nome e cor: logotipos são marcas de tercei
   130497) porque o portfólio não é reconhecido como brasileiro ("Localização principal" travada).
   Caminhos combinados para depois: verificação da empresa com o CNPJ do dono (Etapa 3 da Meta; depois
   definir localização Brasil e testar com "ajuda") e/ou notificações do próprio FinFlow no celular.
+  A verificação exige site com domínio próprio (a Meta recusa vercel.app); opção: .com.br no
+  Registro.br (R$ 40/ano) ligado ao finflow-web na Vercel.
 
 - Editar um lançamento de série altera só aquele mês.
-- Sem tela para editar ou arquivar conta.
 - Estorno no cartão existe na API, sem botão na tela.
 - Assinatura recorrente no cartão ainda não existe.
 - Limite de tentativas de login é por instância serverless (sem Redis).
