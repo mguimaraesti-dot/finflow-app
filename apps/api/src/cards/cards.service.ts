@@ -22,7 +22,7 @@ import { PrismaService } from '../common/prisma.service';
 import { requireWorkspace, requireWriter } from '../workspaces/workspaces.service';
 
 const purchaseInclude = {
-  category: { select: { id: true, name: true, icon: true } },
+  category: { select: { id: true, name: true, icon: true, color: true, parentId: true } },
   series: { select: { totalInstallments: true, startDate: true } },
 } satisfies Prisma.TransactionInclude;
 

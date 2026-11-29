@@ -10,6 +10,7 @@ import { monthLabel } from '@/lib/format';
 import type { AccountSummary, CardSummary, Category, TransactionItem } from '@/lib/types';
 import { MoneyInput } from './money-input';
 import { AccountIcon, accountColor } from './account-icon';
+import { categoryLabel, orderCategories } from '@/lib/categories';
 import { CategoryIcon, categoryStyle } from './category-icon';
 import { ChipSelect } from './chip-select';
 
@@ -91,7 +92,7 @@ export function TransactionForm({
   const idempotencyKey = useMemo(() => crypto.randomUUID(), [state]);
   // Depois de "Salvar e criar novo", os campos voltam ao começo.
   const resetKey = state?.ok ? idempotencyKey : 'form';
-  const cats = categories.filter((c) => c.kind === kind);
+  const cats = orderCategories(categories.filter((c) => c.kind === kind));
   const f = state?.fields ?? {};
   const yesterday = useMemo(() => {
     const d = new Date(`${today}T12:00:00Z`);
@@ -230,7 +231,7 @@ export function TransactionForm({
             defaultValue={existing?.category?.id ?? ''}
             options={[
               { value: '', label: 'Sem categoria', icon: <CategoryIcon category={null} size={28} /> },
-              ...cats.map((c) => ({ value: c.id, label: c.name, icon: <CategoryIcon category={c} size={28} />, color: categoryStyle(c).color })),
+              ...cats.map((c) => ({ value: c.id, label: categoryLabel(c), icon: <CategoryIcon category={c} size={28} />, color: categoryStyle(c).color })),
             ]}
           />
         </Row>

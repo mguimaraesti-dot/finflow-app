@@ -20,7 +20,7 @@ const ACCOUNT_KINDS = ['income', 'expense'] as const;
 
 const listInclude = {
   account: { select: { id: true, name: true } },
-  category: { select: { id: true, name: true, icon: true } },
+  category: { select: { id: true, name: true, icon: true, color: true, parentId: true } },
   series: { select: { type: true, totalInstallments: true } },
   creditCard: { select: { id: true, name: true } },
   invoice: { select: { referenceMonth: true, creditCardId: true } },

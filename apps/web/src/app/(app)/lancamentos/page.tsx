@@ -1,3 +1,4 @@
+import { categoryLabel as pickerLabel, orderCategories } from '@/lib/categories';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import {
@@ -76,7 +77,7 @@ function matches(i: TransactionItem, f: Filters, meId: string) {
   const q = f.q.toLocaleLowerCase('pt-BR');
   const textOk = !q || i.description.toLocaleLowerCase('pt-BR').includes(q) || (i.notes ?? '').toLocaleLowerCase('pt-BR').includes(q);
   const accountOk = !f.account || i.account?.id === f.account || i.card?.id === f.account || i.transfer?.to?.id === f.account;
-  const categoryOk = !f.category || i.category?.id === f.category;
+  const categoryOk = !f.category || i.category?.id === f.category || i.category?.parentId === f.category;
   const statusOk = !f.status || (isAccountMovement(i) && (f.status === 'pago' ? i.status === 'paid' : i.status === 'pending'));
   return typeOk && textOk && accountOk && categoryOk && statusOk && (!f.mine || i.createdBy.id === meId);
 }
@@ -375,8 +376,8 @@ export default async function Page({
                 Categoria
                 <select name="categoria" defaultValue={f.category} className={field}>
                   <option value="">Todas</option>
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.id}>{c.name} ({c.kind === 'expense' ? 'despesa' : 'receita'})</option>
+                  {orderCategories(categories).sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'expense' ? -1 : 1)).map((c) => (
+                    <option key={c.id} value={c.id}>{pickerLabel(c)} ({c.kind === 'expense' ? 'despesa' : 'receita'})</option>
                   ))}
                 </select>
               </label>

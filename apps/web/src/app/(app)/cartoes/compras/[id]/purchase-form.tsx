@@ -1,5 +1,6 @@
 'use client';
 
+import { categoryLabel, orderCategories } from '@/lib/categories';
 import Link from 'next/link';
 import { useActionState } from 'react';
 import { MAX_CARD_INSTALLMENTS } from '@finflow/shared';
@@ -24,7 +25,7 @@ export function PurchaseForm({
 }) {
   const [state, action] = useActionState(updatePurchaseAction, null);
   const f = state?.fields ?? {};
-  const cats = categories.filter((c) => c.kind === purchase.kind);
+  const cats = orderCategories(categories.filter((c) => c.kind === purchase.kind));
   return (
     <form action={action} className="flex flex-col gap-4 rounded-[25px] bg-surface p-4 md:p-6">
       <input type="hidden" name="workspaceId" value={workspaceId} />
@@ -56,7 +57,7 @@ export function PurchaseForm({
           <select id="f-category" name="categoryId" defaultValue={purchase.category?.id ?? ''} className={inputCls}>
             <option value="">Sem categoria</option>
             {cats.map((c) => (
-              <option key={c.id} value={c.id}>{c.name}</option>
+              <option key={c.id} value={c.id}>{categoryLabel(c)}</option>
             ))}
           </select>
         </div>

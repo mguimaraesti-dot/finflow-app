@@ -22,11 +22,6 @@ const restoreSchema = z.object({ ids: z.array(z.string().uuid()).min(1).max(200)
 export class TransactionsController {
   constructor(private readonly transactions: TransactionsService) {}
 
-  @Get('categories')
-  categories(@CurrentUser() user: AuthUser, @Param('workspaceId', uuid) workspaceId: string) {
-    return this.transactions.listCategories(user.userId, workspaceId);
-  }
-
   @Get('transactions')
   list(@CurrentUser() user: AuthUser, @Param('workspaceId', uuid) workspaceId: string, @Query('month') month?: string) {
     const m = month ?? todayIn('America/Sao_Paulo').slice(0, 7);

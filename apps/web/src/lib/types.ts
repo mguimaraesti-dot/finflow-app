@@ -43,6 +43,13 @@ export interface Category {
   name: string;
   kind: 'income' | 'expense';
   icon: string | null;
+  color: string | null;
+  parentId: string | null;
+}
+
+export interface CategoryAdmin extends Category {
+  archived: boolean;
+  uses: number;
 }
 
 export interface TransactionItem {
@@ -62,7 +69,7 @@ export interface TransactionItem {
   card: { id: string; name: string } | null;
   /** Fatura da compra ou do pagamento de fatura. */
   invoice: { cardId: string; month: string } | null;
-  category: { id: string; name: string; icon: string | null } | null;
+  category: { id: string; name: string; icon: string | null; color?: string | null; parentId?: string | null } | null;
   /** Transferência: a lista mostra a perna de saída; `to` é a conta de destino. */
   transfer: { id: string; to: { id: string; name: string } | null } | null;
   createdBy: { id: string; name: string };
@@ -112,7 +119,7 @@ export interface InvoiceView {
     amount: number;
     description: string;
     date: string;
-    category: { id: string; name: string; icon: string | null } | null;
+    category: { id: string; name: string; icon: string | null; color?: string | null; parentId?: string | null } | null;
     installment: { number: number; total: number } | null;
   }[];
   payments: { id: string; amount: number; date: string; account: { id: string; name: string } | null }[];
@@ -126,7 +133,7 @@ export interface CardPurchase {
   amount: number;
   description: string;
   date: string;
-  category: { id: string; name: string; icon: string | null } | null;
+  category: { id: string; name: string; icon: string | null; color?: string | null; parentId?: string | null } | null;
   notes: string | null;
   installments: number;
   card: { id: string; name: string };
