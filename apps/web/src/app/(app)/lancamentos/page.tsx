@@ -37,6 +37,15 @@ import type { AccountSummary, CardSummary, Category, TransactionItem, Transactio
 
 export const metadata: Metadata = { title: 'Transações' };
 
+// Bolinha de cor no menu de tipo, como no Mobills (cores fixas, não seguem o destaque da tela).
+const TYPE_DOT: Record<string, string> = {
+  todos: '#7c4dff',
+  despesas: 'var(--expense)',
+  receitas: 'var(--income)',
+  transferencias: 'var(--info)',
+  pendentes: 'var(--warning)',
+};
+
 const TYPES = [
   ['todos', 'Todas'],
   ['despesas', 'Despesas'],
@@ -268,7 +277,7 @@ export default async function Page({
           ];
   // Celular: dois números no topo da lista, como no Mobills (saldo atual e balanço do mês).
   const toneOf = (color: string) => (color === 'bg-income' ? 'text-income' : color === 'bg-expense' ? 'text-expense' : '');
-  const mobileSummary = (f.type === 'receitas' || f.type === 'despesas' ? summary.slice(0, 2) : [summary[0]!, summary[3]!]).map((c) => ({ ...c, tone: toneOf(c.color) }));
+  const mobileSummary = (f.type === 'receitas' || f.type === 'despesas' ? summary.slice(0, 2) : [summary[0]!, summary[3]!]).map((c) => ({ ...c, tone: toneOf(c.color), label: c.label.replace(/^(Despesas|Receitas) (\w)/, (_, _t: string, l: string) => l.toUpperCase()) }));
   const newButton =
     f.type === 'receitas'
       ? { label: 'Nova receita', href: qs({ novo: 'receita' }) }
@@ -295,17 +304,23 @@ export default async function Page({
 
       {/* Barra de ações: tipo à esquerda; busca, filtros e mais opções à direita */}
       <div className="flex items-center justify-between gap-3">
-        <details className="relative">
+        <details data-dropdown className="relative">
           <summary className="flex h-12 cursor-pointer list-none items-center gap-2 text-[26px] font-medium md:rounded-full md:bg-brand md:px-5 md:text-[16px] md:text-on-brand" style={{ fontFamily: 'var(--font-heading)' }}>
             <ChevronDown size={18} aria-hidden className="hidden md:block" />
             <span className="md:hidden">{f.type === 'todos' ? 'Transações' : typeLabel}</span>
             <span className="hidden md:inline">{typeLabel}</span>
             <ChevronDown size={24} aria-hidden className="md:hidden" />
           </summary>
-          <div className="absolute left-0 z-30 mt-2 w-56 overflow-hidden rounded-[20px] border border-border bg-surface py-2 shadow-xl">
+          <div className="absolute left-0 z-30 mt-2 w-60 overflow-hidden rounded-[16px] border border-border bg-surface py-1.5 shadow-xl">
             {TYPES.map(([k, label]) => (
-              <Link key={k} href={qs({ filtro: k })} aria-current={f.type === k ? 'true' : undefined} className="block px-5 py-2.5 text-[15px] hover:bg-surface-2 aria-[current=true]:font-semibold aria-[current=true]:text-brand-strong">
-                {label}
+              <Link
+                key={k}
+                href={qs({ filtro: k })}
+                aria-current={f.type === k ? 'true' : undefined}
+                className="flex items-center gap-3.5 px-5 py-3 text-[16px] hover:bg-surface-2 aria-[current=true]:bg-surface-2 aria-[current=true]:font-semibold"
+              >
+                <span className="size-4 shrink-0 rounded-full" style={{ background: TYPE_DOT[k] }} aria-hidden />
+                {k === 'todos' ? 'Transações' : label}
               </Link>
             ))}
           </div>
@@ -317,7 +332,7 @@ export default async function Page({
               <Plus size={18} aria-hidden /> {newButton.label}
             </Link>
           ) : null}
-          <details className="relative">
+          <details data-dropdown className="relative">
             <summary className={iconBtn} aria-label="Buscar">
               <Search size={20} aria-hidden />
             </summary>
@@ -335,7 +350,7 @@ export default async function Page({
             </form>
           </details>
 
-          <details className="relative">
+          <details data-dropdown className="relative">
             <summary className={`${iconBtn} relative`} aria-label="Filtros">
               <Filter size={20} aria-hidden />
               {activeFilters > 0 ? <span className="absolute -right-0.5 -top-0.5 grid size-5 place-items-center rounded-full bg-brand text-[11px] font-bold text-on-brand">{activeFilters}</span> : null}
@@ -385,7 +400,7 @@ export default async function Page({
             </form>
           </details>
 
-          <details className="relative">
+          <details data-dropdown className="relative">
             <summary className={iconBtn} aria-label="Mais opções">
               <EllipsisVertical size={20} aria-hidden />
             </summary>

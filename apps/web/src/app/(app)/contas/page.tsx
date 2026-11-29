@@ -97,7 +97,7 @@ export default async function Page({
           <Link href="/inicio" aria-label="Ver gráfico de despesas no Início" title="Gráficos" className={iconBtn}>
             <ChartLine size={20} aria-hidden />
           </Link>
-          <details className="relative">
+          <details data-dropdown className="relative">
             <summary className={iconBtn} aria-label="Mais opções">
               <EllipsisVertical size={20} aria-hidden />
             </summary>
@@ -161,7 +161,7 @@ export default async function Page({
                 </span>
                 </Link>
                 {canWrite ? (
-                  <details className="relative">
+                  <details data-dropdown className="relative">
                     <summary className="grid size-9 cursor-pointer list-none place-items-center rounded-full text-ink-2 hover:bg-surface-2" aria-label={`Opções de ${a.name}`}>
                       <EllipsisVertical size={20} aria-hidden />
                     </summary>
@@ -260,7 +260,7 @@ export default async function Page({
       {detail && counts && !editing && !adjusting ? (
         <Modal title="Detalhes da conta" closeHref={base}>
           <div className="flex flex-col items-center gap-3 text-center">
-            <details className="relative">
+            <details data-dropdown className="relative">
               <summary className="flex cursor-pointer list-none items-center gap-2 rounded-full border border-brand px-5 py-2 text-[17px] text-brand-strong" style={{ fontFamily: 'var(--font-heading)' }}>
                 {detail.name} <ChevronDown size={18} aria-hidden />
               </summary>

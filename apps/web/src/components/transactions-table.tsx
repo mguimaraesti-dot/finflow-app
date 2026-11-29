@@ -63,7 +63,7 @@ function StatusCell({ row, workspaceId, canWrite }: { row: Row; workspaceId: str
 
 function RowMenu({ href, label }: { href: string; label: string }) {
   return (
-    <details className="relative inline-block text-left">
+    <details data-dropdown className="relative inline-block text-left">
       <summary className="grid size-9 cursor-pointer list-none place-items-center rounded-full text-ink-2 hover:bg-surface-2" aria-label={`Ações de ${label}`}>
         <EllipsisVertical size={18} aria-hidden />
       </summary>

@@ -162,7 +162,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ f
             <Plus size={22} aria-hidden />
           </Link>
         ) : null}
-        <details className="relative">
+        <details data-dropdown className="relative">
           <summary aria-label="Mais opções" className="grid size-11 cursor-pointer list-none place-items-center rounded-full bg-surface text-ink hover:bg-surface-2">
             <EllipsisVertical size={20} aria-hidden />
           </summary>

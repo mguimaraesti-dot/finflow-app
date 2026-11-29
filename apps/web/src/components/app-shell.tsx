@@ -8,6 +8,7 @@ import { accentStyle, type Accent } from './accent';
 import { WhatsappGlyph } from './whatsapp-mark';
 import { ThemeButton } from './theme-button';
 import { MobileFab } from './mobile-fab';
+import { DropdownCloser } from './dropdown-closer';
 
 const NAV = [
   { href: '/inicio', label: 'Dashboard', short: 'Início', icon: Home },
@@ -90,7 +91,7 @@ export async function AppShell({
         >
           {full ? <Logo size={38} /> : <LogoMark size={36} />}
         </Link>
-        <details className="relative mb-4">
+        <details data-dropdown className="relative mb-4">
           <summary
             aria-label="Novo lançamento"
             title="Novo"
@@ -171,7 +172,7 @@ export async function AppShell({
               <span className="hidden md:block" />
             )}
             {/* Computador: pessoa no canto, com menu */}
-            <details className="relative hidden md:block">
+            <details data-dropdown className="relative hidden md:block">
               <summary className="flex cursor-pointer list-none items-center gap-3 rounded-full py-1 pl-1 pr-2 hover:bg-surface">
                 <span className="grid size-10 place-items-center rounded-full bg-surface-2 text-[16px] font-semibold text-ink-2" aria-hidden>
                   {me.name.charAt(0).toUpperCase()}
@@ -231,7 +232,7 @@ export async function AppShell({
           <CreditCard size={24} strokeWidth={1.5} aria-hidden />
           Cartões
         </Link>
-        <details className="group relative flex">
+        <details data-dropdown className="group relative flex">
           <summary
             aria-current={MORE.some((m) => m.href === current) ? 'page' : undefined}
             className="flex w-full cursor-pointer list-none flex-col items-center justify-center gap-0.5 text-[12px] font-medium text-ink-2 aria-[current=page]:text-brand"
@@ -258,6 +259,7 @@ export async function AppShell({
           </div>
         </details>
       </nav>
+      <DropdownCloser />
     </div>
   );
 }
