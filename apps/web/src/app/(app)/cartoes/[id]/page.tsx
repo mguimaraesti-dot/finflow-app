@@ -37,7 +37,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     Object.entries({ workspaceId: ctx.active.id, cardId: card.id, back: invoice.month, ...fields }).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />);
 
   return (
-    <AppShell {...ctx} current="/cartoes">
+    <AppShell {...ctx} current="/cartoes" accent="credit">
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-[20px] font-semibold">{card.name}</h1>
         {canWrite ? (
@@ -87,7 +87,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       </section>
 
       {canWrite && invoice.remaining > 0 && accounts.length > 0 ? (
-        <details className="rounded-[18px] bg-surface p-4" open={invoice.status === 'closed' || invoice.status === 'overdue'}>
+        <details id="pagar" className="rounded-[18px] bg-surface p-4" open={invoice.status === 'closed' || invoice.status === 'overdue'}>
           <summary className="cursor-pointer text-[15px] font-semibold text-brand">Pagar fatura</summary>
           <div className="mt-4">
             <PayInvoiceForm

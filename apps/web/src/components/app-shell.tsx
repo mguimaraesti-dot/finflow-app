@@ -4,7 +4,7 @@ import { ArrowDown, ArrowLeftRight, ArrowUp, CalendarClock, ChevronDown, Chevron
 import { cookies } from 'next/headers';
 import { logoutAction, setNavAction, switchWorkspaceAction } from '@/app/actions';
 import type { Me, WorkspaceSummary } from '@/lib/types';
-import { accentStyle } from './accent';
+import { accentStyle, type Accent } from './accent';
 import { WhatsappGlyph } from './whatsapp-mark';
 import { ThemeButton } from './theme-button';
 import { MobileFab } from './mobile-fab';
@@ -64,7 +64,7 @@ export async function AppShell({
   current: string;
   children: React.ReactNode;
   /** Troca a cor de destaque da tela (como no Mobills: verde receitas, vermelho despesas, azul transferências). */
-  accent?: 'income' | 'expense' | 'transfer';
+  accent?: Accent;
 }) {
   const style = accentStyle(accent);
   // Barra lateral aberta (com nomes) por padrão; a pessoa pode recolher para só ícones.
