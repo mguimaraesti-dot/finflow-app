@@ -158,3 +158,21 @@ export interface Bills {
   items: TransactionItem[];
   invoices: { cardId: string; cardName: string; month: string; dueDate: string; remaining: number }[];
 }
+
+export interface BudgetCategory {
+  id: string;
+  name: string;
+  icon: string | null;
+  color: string | null;
+  archived: boolean;
+}
+
+export interface BudgetView {
+  month: string;
+  items: { category: BudgetCategory; planned: number; spent: number }[];
+  unplanned: { category: BudgetCategory | null; spent: number }[];
+  available: BudgetCategory[];
+  totals: { planned: number; spentPlanned: number; spent: number };
+  /** Último mês anterior com planejamento, para copiar. */
+  copyFrom: string | null;
+}

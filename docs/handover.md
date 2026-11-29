@@ -65,8 +65,15 @@ Pontos que sustentam tudo:
 - A pagar e receber: vencidas, hoje, 7 dias, mais adiante, com faturas e baixa em um toque.
 - Dashboard por mês no estilo Mobills, com quadros que a pessoa escolhe mostrar.
 - Lançamento por mensagem no WhatsApp (seção 5b).
+- Categorias (`/categorias`): criar, editar, cor, ícone (64, lista em `@finflow/shared/categories`),
+  subcategorias de um nível, arquivar/reativar (arquivar a mãe leva as filhas). Subcategoria sem cor
+  herda a da mãe. Filtrar por uma categoria-mãe em Transações inclui as subcategorias.
+- Planejamento (`/planejamento` e quadro no Dashboard): valor por mês em categorias principais de
+  despesa (tabela `budgets`, com RLS). O gasto é derivado dos lançamentos do mês (pagos e pendentes,
+  compras no cartão incluídas, subcategorias somadas na mãe). "Copiar de…" usa o último mês com
+  planejamento e não sobrescreve valores já definidos.
 
-Testes: 52 em `shared` e 70 na API (integração contra Postgres real), todos passando.
+Testes: 57 em `shared` e 83 na API (integração contra Postgres real), todos passando.
 
 ## 5. Login com Google (Supabase Auth) — em produção desde 28/11/2026
 
@@ -179,6 +186,7 @@ pela migration `20261128000000`. Só nome e cor: logotipos são marcas de tercei
 | 3. Fundação técnica e publicação | Concluída |
 | 4. MVP | Concluída, incluindo login com Google |
 | 5. App mobile (mesma API) | Não iniciada |
+| Paridade com o Mobills | Em andamento: categorias e planejamento prontos; faltam relatórios, objetivos, tags e anexos, importar/exportar |
 
 ## 8. Como trabalhar no repositório
 

@@ -13,6 +13,7 @@ import {
   PieChart,
   Plus,
   type LucideIcon,
+  Target,
 } from 'lucide-react';
 import { ACCOUNT_TYPE_LABELS, formatBRL, isValidMonth, shiftMonth, todayIn, type AccountType } from '@finflow/shared';
 import { setHomeWidgetsAction } from '@/app/actions';
@@ -27,7 +28,8 @@ import { api } from '@/lib/api';
 import { monthLabel } from '@/lib/format';
 import { HOME_WIDGETS, type HomeWidget } from '@/lib/home';
 import { getContext } from '@/lib/session';
-import type { AccountSummary, CardSummary, TransactionList } from '@/lib/types';
+import type { AccountSummary, BudgetView, CardSummary, TransactionList } from '@/lib/types';
+import { BudgetBar } from '@/components/budget-bar';
 
 export const metadata: Metadata = { title: 'Dashboard' };
 
@@ -75,13 +77,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
   const month = sp.mes && isValidMonth(sp.mes) ? sp.mes : thisMonth;
   const here = `/inicio?mes=${month}`;
   const ws = `/workspaces/${ctx.active.id}`;
-  const [accounts, list, cards] = await Promise.all([
+  const hidden = new Set(((await cookies()).get('ff_home')?.value ?? '').split(','));
+  const show = (w: HomeWidget) => !hidden.has(w);
+  const [accounts, list, cards, budget] = await Promise.all([
     api<AccountSummary[]>(`${ws}/accounts?month=${month}`, { returnTo: here }),
     api<TransactionList>(`${ws}/transactions?month=${month}`, { returnTo: here }),
     api<CardSummary[]>(`${ws}/cards`, { returnTo: here }),
+    show('planejamento') ? api<BudgetView>(`${ws}/budgets?month=${month}`, { returnTo: here }) : Promise.resolve(null),
   ]);
-  const hidden = new Set(((await cookies()).get('ff_home')?.value ?? '').split(','));
-  const show = (w: HomeWidget) => !hidden.has(w);
   const canWrite = ctx.active.role === 'owner' || ctx.active.role === 'editor';
   const monthName = monthLabel(month).split(' de ')[0]!.toLowerCase();
 
@@ -303,8 +306,35 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
     </Panel>
   ) : null;
 
+  // Mostra primeiro as categorias mais perto (ou além) do limite.
+  const budgetRows = budget ? [...budget.items].sort((a, b) => b.spent / b.planned - a.spent / a.planned).slice(0, 4) : [];
+  const planejamento = budget ? (
+    <Panel title="Planejamento do mês" href={`/planejamento?mes=${month}`} linkLabel={budget.items.length ? 'Ver mais' : 'Planejar'}>
+      {budget.items.length === 0 ? (
+        <Empty icon={Target} title="Sem planejamento neste mês" hint="Defina quanto quer gastar por categoria e acompanhe aqui o quanto já foi." />
+      ) : (
+        <div className="flex flex-col gap-4">
+          <div className="flex items-baseline justify-between text-[13px] text-ink-2">
+            <span>
+              Gasto <span className="sensitive num font-semibold text-ink">{formatBRL(budget.totals.spentPlanned)}</span> de{' '}
+              <span className="sensitive num">{formatBRL(budget.totals.planned)}</span>
+            </span>
+            <span className="num">{budget.items.length} {budget.items.length === 1 ? 'categoria' : 'categorias'}</span>
+          </div>
+          <ul className="flex flex-col gap-4">
+            {budgetRows.map((i) => (
+              <li key={i.category.id} className="flex">
+                <BudgetBar category={i.category} planned={i.planned} spent={i.spent} compact />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </Panel>
+  ) : null;
+
   const left = [passos, despesas, balanco, contas].filter(Boolean);
-  const right = [receitas, cartoes, apagar].filter(Boolean);
+  const right = [receitas, planejamento, cartoes, apagar].filter(Boolean);
 
   return (
     <AppShell {...ctx} current="/inicio">
@@ -428,7 +458,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
 
         {/* Celular: uma coluna na ordem de importância; computador: duas colunas como no painel. */}
         <div className="flex flex-col gap-5 lg:hidden">
-          {[passos, despesas, receitas, balanco, apagar, cartoes].filter(Boolean).map((el, i) => (
+          {[passos, despesas, planejamento, receitas, balanco, apagar, cartoes].filter(Boolean).map((el, i) => (
             <div key={i}>{el}</div>
           ))}
         </div>

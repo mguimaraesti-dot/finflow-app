@@ -3,6 +3,7 @@ export const HOME_WIDGETS = [
   ['despesas', 'Despesas por categoria'],
   ['receitas', 'Receitas por categoria'],
   ['balanco', 'Balanço mensal'],
+  ['planejamento', 'Planejamento do mês'],
   ['contas', 'Contas'],
   ['cartoes', 'Cartões de crédito'],
   ['apagar', 'A pagar'],

@@ -21,7 +21,7 @@ export class ApiError extends Error {
 }
 
 interface Options {
-  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
   /** Em Server Components, token vencido leva à rota de renovação e volta para `returnTo`. */
   returnTo?: string;

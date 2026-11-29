@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Logo, LogoMark } from './logo';
-import { ArrowDown, ArrowLeftRight, ArrowUp, CalendarClock, ChevronDown, ChevronLeft, ChevronRight, CreditCard, Ellipsis, Home, Landmark, List, LogOut, MessageCircle, Plus, Users, Tags } from 'lucide-react';
+import { ArrowDown, ArrowLeftRight, ArrowUp, CalendarClock, ChevronDown, ChevronLeft, ChevronRight, CreditCard, Ellipsis, Home, Landmark, List, LogOut, MessageCircle, Plus, Users, Tags, Target } from 'lucide-react';
 import { cookies } from 'next/headers';
 import { logoutAction, setNavAction, switchWorkspaceAction } from '@/app/actions';
 import type { Me, WorkspaceSummary } from '@/lib/types';
@@ -16,6 +16,7 @@ const NAV = [
   { href: '/lancamentos', label: 'Transações', short: 'Transações', icon: List },
   { href: '/cartoes', label: 'Cartões de crédito', short: 'Cartões', icon: CreditCard },
   { href: '/a-pagar', label: 'A pagar e receber', short: 'A pagar', icon: CalendarClock },
+  { href: '/planejamento', label: 'Planejamento', short: 'Planejamento', icon: Target },
   { href: '/categorias', label: 'Categorias', short: 'Categorias', icon: Tags },
   { href: '/espacos', label: 'Espaços e convites', short: 'Espaços', icon: Users },
   { href: '/whatsapp', label: 'WhatsApp', short: 'WhatsApp', icon: MessageCircle },
@@ -26,7 +27,7 @@ const MOBILE_LEFT = [
   { href: '/inicio', label: 'Principal', icon: Home },
   { href: '/lancamentos', label: 'Transações', icon: List },
 ] as const;
-const MORE = [NAV[1], NAV[4], NAV[5], NAV[6], NAV[7]];
+const MORE = NAV.filter((n) => !['/inicio', '/lancamentos', '/cartoes'].includes(n.href));
 
 const NEW_ITEMS = [
   { href: '/lancamentos?novo=despesa', label: 'Despesa', icon: ArrowDown, color: 'bg-expense' },

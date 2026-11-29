@@ -154,6 +154,8 @@ model Workspace {
   transfers     TransferGroup[]
   auditLogs     AuditLog[]
 
+  budgets Budget[]
+
   @@map("workspaces")
 }
 
@@ -267,6 +269,8 @@ model Category {
   parent       Category?     @relation("Subcategories", fields: [workspaceId, parentId], references: [workspaceId, id], onDelete: NoAction, onUpdate: NoAction, map: "categories_parent_fkey")
   children     Category[]    @relation("Subcategories")
   transactions Transaction[]
+
+  budgets Budget[]
 
   @@unique([workspaceId, id])
   @@index([workspaceId, kind])
@@ -518,4 +522,23 @@ model WhatsappInbox {
 
   @@index([userId, receivedAt])
   @@map("whatsapp_inbox")
+}
+
+/// Planejamento: quanto a pessoa quer gastar numa categoria (de primeiro nível) num mês.
+model Budget {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId String   @map("workspace_id") @db.Uuid
+  categoryId  String   @map("category_id") @db.Uuid
+  /// Primeiro dia do mês.
+  month       DateTime @db.Date
+  amountCents BigInt   @map("amount_cents")
+  createdBy   String   @map("created_by") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  category  Category  @relation(fields: [workspaceId, categoryId], references: [workspaceId, id], onDelete: Cascade, onUpdate: NoAction, map: "budgets_category_fkey")
+
+  @@unique([workspaceId, month, categoryId])
+  @@map("budgets")
 }

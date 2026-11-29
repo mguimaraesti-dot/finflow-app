@@ -72,6 +72,7 @@ export function api(app: INestApplication, user?: TestUser) {
     get: (url: string) => auth(request(server).get(url)),
     post: (url: string, body?: object) => auth(request(server).post(url)).send(body ?? {}),
     patch: (url: string, body?: object) => auth(request(server).patch(url)).send(body ?? {}),
+    put: (url: string, body?: object) => auth(request(server).put(url)).send(body ?? {}),
     delete: (url: string) => auth(request(server).delete(url)),
   };
 }

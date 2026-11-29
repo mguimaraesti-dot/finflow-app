@@ -394,7 +394,8 @@ export class TransactionsService {
   }
 
   /** Recorrências sem fim: garante as ocorrências até `upTo` (+ a janela), sem recriar as excluídas. */
-  private async extendOpenRecurrences(tx: Tx, workspaceId: string, upTo: string) {
+  /** Gera as ocorrências de recorrências sem fim até `upTo` (usado também pelo planejamento). */
+  async extendOpenRecurrences(tx: Tx, workspaceId: string, upTo: string) {
     const open = await tx.transactionSeries.findMany({
       where: { workspaceId, type: 'recurring', endDate: null },
       select: { id: true, startDate: true, template: true, createdBy: true },
