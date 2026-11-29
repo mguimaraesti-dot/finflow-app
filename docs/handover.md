@@ -155,6 +155,11 @@ pela migration `20261128000000`. Só nome e cor: logotipos são marcas de tercei
 
 ## 6. Pendências e dívidas conhecidas
 
+- **Respostas no WhatsApp (adiado pelo dono em 29/11/2026):** a Meta bloqueia respostas para +55 (erro
+  130497) porque o portfólio não é reconhecido como brasileiro ("Localização principal" travada).
+  Caminhos combinados para depois: verificação da empresa com o CNPJ do dono (Etapa 3 da Meta; depois
+  definir localização Brasil e testar com "ajuda") e/ou notificações do próprio FinFlow no celular.
+
 - Editar um lançamento de série altera só aquele mês.
 - Sem tela para editar ou arquivar conta.
 - Estorno no cartão existe na API, sem botão na tela.
